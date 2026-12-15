@@ -16,9 +16,9 @@
 
         <main.class>ru.sfedu.horseclub.HorseClubClient</main.class>
 
-        <log4j.version>2.25.4</log4j.version>
+        <log4j.version>2.26.1</log4j.version>
         <junit.version>4.13.2</junit.version>
-        <jackson.version>2.18.3</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
         <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
         <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
     </properties>
