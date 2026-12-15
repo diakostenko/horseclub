@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+    <entry key="ru.sfedu.horseclub.dbhome">./test-data/db</entry>
+    <entry key="ru.sfedu.horseclub.workdir">./test-data/work</entry>
+    <entry key="ru.sfedu.horseclub.planets">Земля,Сатурн,Марс,Венера</entry>
+    <entry key="ru.sfedu.horseclub.month.1">Январь</entry>
+    <entry key="ru.sfedu.horseclub.month.2">Февраль</entry>
+    <entry key="ru.sfedu.horseclub.month.3">Март</entry>
+    <entry key="ru.sfedu.horseclub.month.4">Апрель</entry>
+    <entry key="ru.sfedu.horseclub.month.5">Май</entry>
+    <entry key="ru.sfedu.horseclub.month.6">Июнь</entry>
+    <entry key="ru.sfedu.horseclub.month.7">Июль</entry>
+    <entry key="ru.sfedu.horseclub.month.8">Август</entry>
+    <entry key="ru.sfedu.horseclub.month.9">Сентябрь</entry>
+    <entry key="ru.sfedu.horseclub.month.10">Октябрь</entry>
+    <entry key="ru.sfedu.horseclub.month.11">Ноябрь</entry>
+    <entry key="ru.sfedu.horseclub.month.12">Декабрь</entry>
+</properties>
