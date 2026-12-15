@@ -1,0 +1,15 @@
+ru.sfedu.horseclub.dbhome: ./test-data/db
+ru.sfedu.horseclub.workdir: ./test-data/work
+ru.sfedu.horseclub.planets: Земля,Сатурн,Марс,Венера
+ru.sfedu.horseclub.month.1: Январь
+ru.sfedu.horseclub.month.2: Февраль
+ru.sfedu.horseclub.month.3: Март
+ru.sfedu.horseclub.month.4: Апрель
+ru.sfedu.horseclub.month.5: Май
+ru.sfedu.horseclub.month.6: Июнь
+ru.sfedu.horseclub.month.7: Июль
+ru.sfedu.horseclub.month.8: Август
+ru.sfedu.horseclub.month.9: Сентябрь
+ru.sfedu.horseclub.month.10: Октябрь
+ru.sfedu.horseclub.month.11: Ноябрь
+ru.sfedu.horseclub.month.12: Декабрь
