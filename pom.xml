@@ -19,6 +19,7 @@
         <log4j.version>2.26.1</log4j.version>
         <junit.version>4.13.2</junit.version>
         <jackson.version>2.23.1</jackson.version>
+        <mongodb.version>5.17.0</mongodb.version>
         <maven.compiler.plugin.version>3.13.0</maven.compiler.plugin.version>
         <maven.surefire.plugin.version>3.5.2</maven.surefire.plugin.version>
     </properties>
@@ -46,6 +47,11 @@
             <groupId>com.fasterxml.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-yaml</artifactId>
             <version>${jackson.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
+            <version>${mongodb.version}</version>
         </dependency>
     </dependencies>
 
