@@ -13,3 +13,7 @@ ru.sfedu.horseclub.month.9: Сентябрь
 ru.sfedu.horseclub.month.10: Октябрь
 ru.sfedu.horseclub.month.11: Ноябрь
 ru.sfedu.horseclub.month.12: Декабрь
+
+horseclub.mongo.uri: mongodb://localhost:27017/
+horseclub.mongo.db: horseclub
+horseclub.mongo.history.collection: history_test

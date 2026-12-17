@@ -16,4 +16,8 @@
     <entry key="ru.sfedu.horseclub.month.10">Октябрь</entry>
     <entry key="ru.sfedu.horseclub.month.11">Ноябрь</entry>
     <entry key="ru.sfedu.horseclub.month.12">Декабрь</entry>
+
+    <entry key="horseclub.mongo.uri">mongodb://localhost:27017/</entry>
+    <entry key="horseclub.mongo.db">horseclub</entry>
+    <entry key="horseclub.mongo.history.collection">history_test</entry>
 </properties>

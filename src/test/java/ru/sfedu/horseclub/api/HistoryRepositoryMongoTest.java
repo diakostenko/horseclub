@@ -1,0 +1,135 @@
+package ru.sfedu.horseclub.api;
+
+import com.mongodb.MongoTimeoutException;
+import com.mongodb.MongoWriteException;
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import ru.sfedu.horseclub.Constants;
+import ru.sfedu.horseclub.TestBase;
+import ru.sfedu.horseclub.model.HistoryContent;
+import ru.sfedu.horseclub.model.HistoryStatus;
+import ru.sfedu.horseclub.utils.ConfigurationUtilProperties;
+import ru.sfedu.horseclub.utils.HistoryFactory;
+import ru.sfedu.horseclub.utils.JsonConverter;
+
+import java.io.IOException;
+import java.util.Optional;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class HistoryRepositoryMongoTest extends TestBase {
+
+    private static final String TEST_CONFIG = "src/test/resources/test-environment.properties";
+
+    private String uri;
+    private String db;
+    private String collection;
+    private IHistoryRepository repo;
+
+    @Before
+    public void init() throws IOException {
+        System.setProperty(Constants.CONFIG_PROPERTIES_PATH, TEST_CONFIG);
+        ConfigurationUtilProperties config = new ConfigurationUtilProperties();
+        uri = config.getConfigurationEntry(Constants.MONGO_URI);
+        db = config.getConfigurationEntry(Constants.MONGO_DB_NAME);
+        collection = config.getConfigurationEntry(Constants.MONGO_HISTORY_COLLECTION);
+
+        try (MongoClient client = MongoClients.create(uri)) {
+            client.getDatabase(db).getCollection(collection).drop();
+        }
+        repo = new HistoryRepositoryMongo(uri, db, collection);
+    }
+
+    @After
+    public void clear() {
+        System.clearProperty(Constants.CONFIG_PROPERTIES_PATH);
+    }
+
+    private HistoryContent history(String method) {
+        return HistoryFactory.create(createTestBean(), method, HistoryStatus.SUCCESS);
+    }
+
+    private String beanClass() {
+        return createTestBean().getClass().getSimpleName();
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void testCreateRepositoryInvalidUri() {
+        new HistoryRepositoryMongo("not-a-uri", db, collection);
+    }
+
+    @Test
+    public void testSave() {
+        HistoryContent h = history("saveHorse");
+        repo.save(h);
+
+        Optional<HistoryContent> found = repo.getById(h.getId());
+        assertTrue(found.isPresent());
+        assertEquals(beanClass(), found.get().getClassName());
+        assertEquals("saveHorse", found.get().getMethodName());
+        assertEquals(Constants.DEFAULT_ACTOR, found.get().getActor());
+        assertEquals(HistoryStatus.SUCCESS, found.get().getStatus());
+        assertEquals(JsonConverter.objectToMap(createTestBean()), found.get().getObject());
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testSaveNull() {
+        repo.save(null);
+    }
+
+    @Test(expected = MongoWriteException.class)
+    public void testSaveDuplicateId() {
+        HistoryContent h = history("saveHorse");
+        repo.save(h);
+        repo.save(h);
+    }
+
+    @Test(expected = MongoTimeoutException.class)
+    public void testSaveDatabaseUnavailable() {
+        new HistoryRepositoryMongo("mongodb://localhost:1/?serverSelectionTimeoutMS=500", db, collection)
+                .save(history("saveHorse"));
+    }
+
+    @Test
+    public void testGetById() {
+        HistoryContent h = history("getHorse");
+        repo.save(h);
+        assertEquals(h.getId(), repo.getById(h.getId()).orElseThrow().getId());
+    }
+
+    @Test
+    public void testGetByIdUnknown() {
+        assertFalse(repo.getById("no-such-id").isPresent());
+    }
+
+    @Test
+    public void testGetByClassName() {
+        repo.save(history("saveHorse"));
+        repo.save(history("updateHorse"));
+        assertEquals(2, repo.getByClassName(beanClass()).size());
+    }
+
+    @Test
+    public void testGetByClassNameUnknown() {
+        repo.save(history("saveHorse"));
+        assertTrue(repo.getByClassName("Unknown").isEmpty());
+    }
+
+    @Test
+    public void testGetByMethodName() {
+        repo.save(history("saveHorse"));
+        repo.save(history("updateHorse"));
+        assertEquals(1, repo.getByMethodName("saveHorse").size());
+    }
+
+    @Test
+    public void testGetByMethodNameUnknown() {
+        repo.save(history("saveHorse"));
+        assertTrue(repo.getByMethodName("unknownMethod").isEmpty());
+    }
+}
