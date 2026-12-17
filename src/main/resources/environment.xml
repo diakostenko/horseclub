@@ -3,4 +3,8 @@
 <properties>
     <entry key="ru.sfedu.horseclub.dbhome">./data/db</entry>
     <entry key="ru.sfedu.horseclub.workdir">./data/work</entry>
+
+    <entry key="horseclub.mongo.uri">mongodb://localhost:27017/</entry>
+    <entry key="horseclub.mongo.db">horseclub</entry>
+    <entry key="horseclub.mongo.history.collection">history</entry>
 </properties>

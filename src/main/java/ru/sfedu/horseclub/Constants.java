@@ -14,4 +14,9 @@ public final class Constants {
 
     public static final String DB_HOME = "ru.sfedu.horseclub.dbhome";
     public static final String WORK_DIR = "ru.sfedu.horseclub.workdir";
+
+    public static final String MONGO_URI = "horseclub.mongo.uri";
+    public static final String MONGO_DB_NAME = "horseclub.mongo.db";
+    public static final String MONGO_HISTORY_COLLECTION = "horseclub.mongo.history.collection";
+    public static final String DEFAULT_ACTOR = "system";
 }
