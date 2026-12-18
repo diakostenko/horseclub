@@ -46,7 +46,10 @@ public class HistoryRepositoryMongoTest extends TestBase {
     }
 
     @After
-    public void clear() {
+    public void clear() throws Exception {
+        if (repo != null) {
+            repo.close();
+        }
         System.clearProperty(Constants.CONFIG_PROPERTIES_PATH);
     }
 
@@ -131,5 +134,64 @@ public class HistoryRepositoryMongoTest extends TestBase {
     public void testGetByMethodNameUnknown() {
         repo.save(history("saveHorse"));
         assertTrue(repo.getByMethodName("unknownMethod").isEmpty());
+    }
+
+    @Test
+    public void testGetAll() {
+        repo.save(history("saveHorse"));
+        repo.save(history("updateHorse"));
+        assertEquals(2, repo.getAll().size());
+    }
+
+    @Test
+    public void testGetAllEmpty() {
+        assertTrue(repo.getAll().isEmpty());
+    }
+
+    @Test
+    public void testUpdate() {
+        HistoryContent h = history("saveHorse");
+        repo.save(h);
+        h.setMethodName("updateHorse");
+        h.setStatus(HistoryStatus.FAULT);
+
+        assertTrue(repo.update(h));
+        Optional<HistoryContent> found = repo.getById(h.getId());
+        assertTrue(found.isPresent());
+        assertEquals("updateHorse", found.get().getMethodName());
+        assertEquals(HistoryStatus.FAULT, found.get().getStatus());
+    }
+
+    @Test
+    public void testUpdateUnknown() {
+        assertFalse(repo.update(history("unknown")));
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testUpdateNull() {
+        repo.update(null);
+    }
+
+    @Test
+    public void testDeleteById() {
+        HistoryContent h = history("saveHorse");
+        repo.save(h);
+
+        assertTrue(repo.deleteById(h.getId()));
+        assertFalse(repo.getById(h.getId()).isPresent());
+    }
+
+    @Test
+    public void testDeleteByIdUnknown() {
+        assertFalse(repo.deleteById("no-such-id"));
+    }
+
+    @Test
+    public void testDeleteByContent() {
+        HistoryContent h = history("saveHorse");
+        repo.save(h);
+
+        assertTrue(repo.delete(h));
+        assertFalse(repo.getById(h.getId()).isPresent());
     }
 }
