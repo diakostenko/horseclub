@@ -42,6 +42,7 @@ public class HistoryRepositoryMongoTest extends TestBase {
         try (MongoClient client = MongoClients.create(uri)) {
             client.getDatabase(db).getCollection(collection).drop();
         }
+
         repo = new HistoryRepositoryMongo(uri, db, collection);
     }
 
@@ -110,6 +111,11 @@ public class HistoryRepositoryMongoTest extends TestBase {
         assertFalse(repo.getById("no-such-id").isPresent());
     }
 
+    @Test(expected = NullPointerException.class)
+    public void testGetByIdNull() {
+        repo.getById(null);
+    }
+
     @Test
     public void testGetByClassName() {
         repo.save(history("saveHorse"));
@@ -123,6 +129,11 @@ public class HistoryRepositoryMongoTest extends TestBase {
         assertTrue(repo.getByClassName("Unknown").isEmpty());
     }
 
+    @Test(expected = NullPointerException.class)
+    public void testGetByClassNameNull() {
+        repo.getByClassName(null);
+    }
+
     @Test
     public void testGetByMethodName() {
         repo.save(history("saveHorse"));
@@ -134,6 +145,11 @@ public class HistoryRepositoryMongoTest extends TestBase {
     public void testGetByMethodNameUnknown() {
         repo.save(history("saveHorse"));
         assertTrue(repo.getByMethodName("unknownMethod").isEmpty());
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testGetByMethodNameNull() {
+        repo.getByMethodName(null);
     }
 
     @Test
@@ -172,6 +188,13 @@ public class HistoryRepositoryMongoTest extends TestBase {
         repo.update(null);
     }
 
+    @Test(expected = NullPointerException.class)
+    public void testUpdateWithNullId() {
+        HistoryContent content = history("updateHorse");
+        content.setId(null);
+        repo.update(content);
+    }
+
     @Test
     public void testDeleteById() {
         HistoryContent h = history("saveHorse");
@@ -186,6 +209,11 @@ public class HistoryRepositoryMongoTest extends TestBase {
         assertFalse(repo.deleteById("no-such-id"));
     }
 
+    @Test(expected = NullPointerException.class)
+    public void testDeleteByIdNull() {
+        repo.deleteById(null);
+    }
+
     @Test
     public void testDeleteByContent() {
         HistoryContent h = history("saveHorse");
@@ -193,5 +221,26 @@ public class HistoryRepositoryMongoTest extends TestBase {
 
         assertTrue(repo.delete(h));
         assertFalse(repo.getById(h.getId()).isPresent());
+    }
+
+    @Test
+    public void testDeleteUnknownContent() {
+        assertFalse(repo.delete(history("unknown")));
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void testDeleteNullContent() {
+        repo.delete(null);
+    }
+
+    @Test
+    public void testClose() throws Exception {
+        repo.close();
+    }
+
+    @Test
+    public void testCloseAlreadyClosedRepository() throws Exception {
+        repo.close();
+        repo.close();
     }
 }
