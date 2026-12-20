@@ -13,7 +13,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.bson.codecs.configuration.CodecRegistry;
 import org.bson.codecs.pojo.PojoCodecProvider;
-import ru.sfedu.horseclub.model.HistoryContent;
+import ru.sfedu.horseclub.model.history.HistoryContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

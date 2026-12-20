@@ -1,8 +1,8 @@
 package ru.sfedu.horseclub.utils;
 
 import ru.sfedu.horseclub.Constants;
-import ru.sfedu.horseclub.model.HistoryContent;
-import ru.sfedu.horseclub.model.HistoryStatus;
+import ru.sfedu.horseclub.model.history.HistoryContent;
+import ru.sfedu.horseclub.model.history.HistoryStatus;
 import java.time.Instant;
 import java.util.UUID;
 

@@ -1,6 +1,6 @@
 package ru.sfedu.horseclub.api;
 
-import ru.sfedu.horseclub.model.HistoryContent;
+import ru.sfedu.horseclub.model.history.HistoryContent;
 import java.util.List;
 import java.util.Optional;
 

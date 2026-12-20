@@ -1,4 +1,4 @@
-package ru.sfedu.horseclub.model;
+package ru.sfedu.horseclub.model.history;
 
 import java.time.Instant;
 import java.util.Map;
