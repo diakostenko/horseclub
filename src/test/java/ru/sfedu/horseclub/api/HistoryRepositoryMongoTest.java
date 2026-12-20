@@ -17,6 +17,7 @@ import ru.sfedu.horseclub.utils.JsonConverter;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -108,7 +109,7 @@ public class HistoryRepositoryMongoTest extends TestBase {
 
     @Test
     public void testGetByIdUnknown() {
-        assertFalse(repo.getById("no-such-id").isPresent());
+        assertFalse(repo.getById(UUID.randomUUID()).isPresent());
     }
 
     @Test(expected = NullPointerException.class)
@@ -206,7 +207,7 @@ public class HistoryRepositoryMongoTest extends TestBase {
 
     @Test
     public void testDeleteByIdUnknown() {
-        assertFalse(repo.deleteById("no-such-id"));
+        assertFalse(repo.deleteById(UUID.randomUUID()));
     }
 
     @Test(expected = NullPointerException.class)

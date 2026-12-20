@@ -8,7 +8,6 @@ import ru.sfedu.horseclub.model.history.HistoryStatus;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 public class HistoryFactoryTest extends TestBase {
 
@@ -18,9 +17,8 @@ public class HistoryFactoryTest extends TestBase {
                 createTestBean(), "saveHorse", HistoryStatus.SUCCESS);
 
         assertNotNull(content.getId());
-        assertTrue(content.getId().length() > 0);
         assertEquals("TestBean", content.getClassName());
-        assertNotNull(content.getCreatedAt());
+        assertNotNull(content.getCreatedDate());
         assertEquals(Constants.DEFAULT_ACTOR, content.getActor());
         assertEquals("saveHorse", content.getMethodName());
         assertEquals(JsonConverter.objectToMap(createTestBean()), content.getObject());
