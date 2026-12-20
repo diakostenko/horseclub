@@ -1,12 +1,13 @@
-package ru.sfedu.horseclub.model;
+package ru.sfedu.horseclub.model.history;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.UUID;
 
 public class HistoryContent {
-    private String id;
+    private UUID id;
     private String className;
-    private Instant createdAt;
+    private LocalDateTime createdDate;
     private String actor;
     private String methodName;
     private Map<String, Object> object;
@@ -14,11 +15,11 @@ public class HistoryContent {
 
     public HistoryContent() {}
 
-    public String getId() {
+    public UUID getId() {
         return id;
     }
 
-    public void setId(String id) {
+    public void setId(UUID id) {
         this.id = id;
     }
 
@@ -30,12 +31,12 @@ public class HistoryContent {
         this.className = className;
     }
 
-    public Instant getCreatedAt() {
-        return createdAt;
+    public LocalDateTime getCreatedDate() {
+        return createdDate;
     }
 
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
+    public void setCreatedDate(LocalDateTime createdDate) {
+        this.createdDate = createdDate;
     }
 
     public String getActor() {

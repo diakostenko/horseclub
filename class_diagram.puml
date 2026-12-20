@@ -1,0 +1,492 @@
+@startuml
+set separator none
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+left to right direction
+scale 0.5
+title ru.sfedu.horseclub
+
+package "common" {
+  enum RidingLevel {
+    BEGINNER
+    INTERMEDIATE
+    ADVANCED
+  }
+
+  enum TrainingDiscipline {
+    DRESSAGE
+    SHOW_JUMPING
+    EVENTING
+    TRAIL_RIDING
+    GENERAL_RIDING
+  }
+}
+
+package "people" {
+  class Person {
+    -id: Long
+    -firstName: String
+    -lastName: String
+    -birthDate: LocalDate
+    -phone: String
+    -email: String
+    -mailingAddress: String
+  }
+
+  class Client {
+    -id: Long
+    -memberSince: LocalDate
+    -status: ClientStatus
+    -experienceLevel: RidingLevel
+    -preferredDiscipline: TrainingDiscipline
+    -ridingGoals: String
+  }
+
+  class Instructor {
+    -id: Long
+    -qualification: String
+    -specialties: List<String>
+    -certificateNumber: String
+    -activeSince: LocalDate
+    -maximumGroupSize: Integer
+  }
+
+  class InsurancePolicy {
+    -id: Long
+    -policyNumber: String
+    -providerName: String
+    -policyType: InsuranceType
+    -coverageStart: LocalDate
+    -coverageEnd: LocalDate
+    -coverageLimit: BigDecimal
+  }
+
+  class Employee {
+    -id: Long
+    -jobTitle: String
+    -hiredOn: LocalDate
+    -employmentStatus: EmploymentStatus
+    -contractType: ContractType
+  }
+
+  class EmployeeMeal {
+    -id: Long
+    -mealDate: LocalDate
+    -mealTime: LocalTime
+    -mealType: MealType
+    -menuDescription: String
+    -dietaryNotes: String
+  }
+
+  class ResponsiblePerson {
+    -id: Long
+    -relationshipToClient: String
+    -authorizedPickup: Boolean
+    -validFrom: LocalDate
+    -validUntil: LocalDate
+  }
+
+  enum ClientStatus {
+    ACTIVE
+    SUSPENDED
+    ARCHIVED
+  }
+
+  enum EmploymentStatus {
+    ACTIVE
+    ON_LEAVE
+    ENDED
+    SUSPENDED
+    TERMINATED
+  }
+
+  enum ContractType {
+    FULL_TIME
+    PART_TIME
+    FIXED_TERM
+    VOLUNTEER
+  }
+
+  enum InsuranceType {
+    LIABILITY
+    ACCIDENT
+    PROFESSIONAL_INDEMNITY
+  }
+
+  enum MealType {
+    BREAKFAST
+    LUNCH
+    DINNER
+    SNACK
+    NONE
+  }
+}
+
+package "horses" {
+  class Horse {
+    -id: Long
+    -registeredName: String
+    -birthDate: LocalDate
+    -breed: String
+    -sex: HorseSex
+    -coatColor: String
+    -heightAtWithersCm: Double
+    -registrationNumber: String
+    -trainingLevel: HorseTrainingLevel
+    -workStatus: HorseWorkStatus
+  }
+
+  class HorseFeedingPlan {
+    -id: Long
+    -validFrom: LocalDate
+    -validUntil: LocalDate
+    -feedingTimes: List<LocalTime>
+    -ingredientAmountsGrams: Map<String, Double>
+    -notes: String
+  }
+
+  class HorseHealthRecord {
+    -id: Long
+    -recordedOn: LocalDate
+    -eventType: HealthEventType
+    -description: String
+    -practitionerName: String
+    -followUpDate: LocalDate
+    -outcome: String
+  }
+
+  class Stall {
+    -id: Long
+    -stallNumber: String
+    -stableLocation: String
+    -areaSquareMeters: Double
+    -ventilationType: VentilationType
+    -flooringType: FlooringType
+    -hasWaterTrough: Boolean
+  }
+
+  enum HorseSex {
+    MARE
+    STALLION
+    GELDING
+  }
+
+  enum HorseTrainingLevel {
+    GREEN
+    BASIC
+    INTERMEDIATE
+    ADVANCED
+  }
+
+  enum HorseWorkStatus {
+    IN_SERVICE
+    TEMPORARY_REST
+    RETIRED
+  }
+
+  enum HealthEventType {
+    EXAMINATION
+    VACCINATION
+    TREATMENT
+    INJURY
+    DENTAL_CARE
+    HOOF_CARE
+  }
+
+  enum VentilationType {
+    NATURAL
+    MECHANICAL
+    COMBINED
+  }
+
+  enum FlooringType {
+    RUBBER
+    EARTH
+    SAND
+    OTHER
+  }
+}
+
+package "tack" {
+  class Equipment {
+    -id: Long
+    -assetTag: String
+    -category: EquipmentCategory
+    -size: String
+    -condition: EquipmentCondition
+    -status: EquipmentStatus
+    -purchasedOn: LocalDate
+    -nextInspectionDate: LocalDate
+    -notes: String
+  }
+
+  enum EquipmentCategory {
+    SADDLE
+    BRIDLE
+    HELMET
+    PROTECTIVE_GEAR
+    OTHER
+  }
+
+  enum EquipmentCondition {
+    NEW
+    GOOD
+    WORN
+    NEEDS_REPAIR
+  }
+
+  enum EquipmentStatus {
+    AVAILABLE
+    RENTED
+    UNDER_MAINTENANCE
+    RETIRED
+  }
+}
+
+package "lessons" {
+  class TrainingSession {
+    -id: Long
+    -startAt: LocalDateTime
+    -endAt: LocalDateTime
+    -status: TrainingStatus
+    -maxParticipants: Integer
+    -sessionObjective: String
+    -instructorNotes: String
+  }
+
+  class Arena {
+    -id: Long
+    -name: String
+    -arenaType: ArenaType
+    -surface: String
+    -lengthMeters: Double
+    -widthMeters: Double
+    -covered: Boolean
+    -status: ArenaStatus
+    -lightingAvailable: Boolean
+  }
+
+  class TrainingType {
+    -id: Long
+    -name: String
+    -discipline: TrainingDiscipline
+    -level: RidingLevel
+    -description: String
+    -defaultMaxParticipants: Integer
+    -requiredInstructorQualification: String
+    -recommendedEquipment: List<String>
+  }
+
+  class ArenaSchedule {
+    -id: Long
+    -dayOfWeek: DayOfWeek
+    -startTime: LocalTime
+    -endTime: LocalTime
+    -validFrom: LocalDate
+    -validUntil: LocalDate
+    -notes: String
+  }
+
+  class Subscription {
+    -id: Long
+    -purchasedOn: LocalDate
+    -validFrom: LocalDate
+    -validUntil: LocalDate
+    -includedSessions: Integer
+    -status: SubscriptionStatus
+    -terms: String
+  }
+
+  class Booking {
+    -id: Long
+    -createdAt: LocalDateTime
+    -status: BookingStatus
+    -cancelledAt: LocalDateTime
+    -cancellationReason: String
+  }
+
+  enum ArenaType {
+    INDOOR
+    OUTDOOR
+    ROUND_PEN
+  }
+
+  enum ArenaStatus {
+    AVAILABLE
+    MAINTENANCE
+    CLOSED
+  }
+
+  enum TrainingStatus {
+    SCHEDULED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+  }
+
+  enum BookingStatus {
+    REQUESTED
+    CONFIRMED
+    ATTENDED
+    NO_SHOW
+    CANCELLED
+  }
+
+  enum SubscriptionStatus {
+    ACTIVE
+    SUSPENDED
+    CANCELLED
+  }
+}
+
+package "services" {
+  class Payment {
+    -id: Long
+    -amount: BigDecimal
+    -currencyCode: String
+    -status: PaymentStatus
+    -method: PaymentMethod
+    -paidAt: LocalDateTime
+    -transactionReference: String
+  }
+
+  class PriceItem {
+    -id: Long
+    -name: String
+    -category: PriceCategory
+    -unitPrice: BigDecimal
+    -currencyCode: String
+    -unitOfMeasure: String
+    -validFrom: LocalDate
+    -validUntil: LocalDate
+  }
+
+  class Rental {
+    -id: Long
+    -startAt: LocalDateTime
+    -endAt: LocalDateTime
+    -status: RentalStatus
+    -returnedAt: LocalDateTime
+    -returnCondition: String
+    -notes: String
+  }
+
+  class Competition {
+    -id: Long
+    -name: String
+    -discipline: TrainingDiscipline
+    -venue: String
+    -startAt: LocalDateTime
+    -registrationDeadline: LocalDate
+    -status: CompetitionStatus
+  }
+
+  class CompetitionRegistration {
+    -id: Long
+    -registeredAt: LocalDateTime
+    -category: String
+    -status: RegistrationStatus
+    -resultPlacement: Integer
+    -score: Double
+  }
+
+  enum PaymentStatus {
+    PENDING
+    PAID
+    FAILED
+    REFUNDED
+  }
+
+  enum PaymentMethod {
+    CASH
+    BANK_CARD
+    BANK_TRANSFER
+    ONLINE
+  }
+
+  enum PriceCategory {
+    TRAINING_SESSION
+    SUBSCRIPTION
+    HORSE_RENTAL
+    EQUIPMENT_RENTAL
+    COMPETITION_ENTRY
+  }
+
+  enum RentalStatus {
+    RESERVED
+    ACTIVE
+    RETURNED
+    CANCELLED
+  }
+
+  enum CompetitionStatus {
+    PLANNED
+    REGISTRATION_OPEN
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+  }
+
+  enum RegistrationStatus {
+    REGISTERED
+    WITHDRAWN
+    COMPLETED
+    DISQUALIFIED
+  }
+}
+
+package "history" {
+  class HistoryContent {
+    -id: UUID
+    -className: String
+    -createdDate: LocalDateTime
+    -actor: String
+    -methodName: String
+    -object: Map<String, Object>
+    -status: HistoryStatus
+  }
+
+  enum HistoryStatus {
+    SUCCESS
+    FAULT
+  }
+}
+
+Client "0..1" --> "1" Person : person
+Instructor "0..1" --> "1" Person : person
+Employee "0..1" --> "1" Person : person
+ResponsiblePerson "0..1" --> "1" Person : person
+
+InsurancePolicy "0..*" --> "1" Instructor : insuredInstructor
+EmployeeMeal "0..*" --> "1" Employee : employee
+ResponsiblePerson "0..*" --> "1" Client : client
+
+Horse "1" *-- "0..*" HorseFeedingPlan : feedingPlans
+HorseHealthRecord "0..*" --> "1" Horse : horse
+Horse "0..1" --> "0..1" Stall : currentStall
+
+ArenaSchedule "0..*" --> "1" Arena : arena
+TrainingSession "0..*" --> "1" Instructor : instructor
+TrainingSession "0..*" --> "1" Arena : arena
+TrainingSession "0..*" --> "1" TrainingType : trainingType
+TrainingSession "0..*" --> "0..*" Horse : participatingHorses
+
+Booking "0..*" --> "1" Client : client
+Booking "0..*" --> "1" TrainingSession : training
+Booking "0..*" --> "0..1" Subscription : subscription
+Subscription "0..*" --> "1" Client : client
+
+Payment "0..*" --> "0..1" Booking : booking
+Payment "0..*" --> "0..1" Subscription : subscription
+Payment "0..*" --> "0..1" Rental : rental
+Payment "0..*" --> "0..1" CompetitionRegistration : competitionRegistration
+
+Rental "0..*" --> "1" Client : client
+Rental "0..*" --> "0..1" Horse : horse
+Rental "0..*" --> "0..1" Equipment : equipment
+
+CompetitionRegistration "0..*" --> "1" Competition : competition
+CompetitionRegistration "0..*" --> "1" Client : client
+CompetitionRegistration "0..*" --> "0..1" Horse : horse
+
+@enduml

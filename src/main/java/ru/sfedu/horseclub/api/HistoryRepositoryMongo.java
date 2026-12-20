@@ -11,13 +11,17 @@ import com.mongodb.client.result.DeleteResult;
 import com.mongodb.client.result.UpdateResult;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.bson.UuidRepresentation;
 import org.bson.codecs.configuration.CodecRegistry;
 import org.bson.codecs.pojo.PojoCodecProvider;
-import ru.sfedu.horseclub.model.HistoryContent;
+import ru.sfedu.horseclub.model.history.HistoryContent;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
+
 import static org.bson.codecs.configuration.CodecRegistries.fromProviders;
 import static org.bson.codecs.configuration.CodecRegistries.fromRegistries;
 
@@ -32,6 +36,7 @@ public class HistoryRepositoryMongo implements IHistoryRepository, AutoCloseable
                 fromProviders(PojoCodecProvider.builder().automatic(true).build()));
         MongoClientSettings settings = MongoClientSettings.builder()
                 .applyConnectionString(new ConnectionString(uri))
+                .uuidRepresentation(UuidRepresentation.STANDARD)
                 .codecRegistry(registry)
                 .build();
         this.mongoClient = MongoClients.create(settings);
@@ -55,7 +60,7 @@ public class HistoryRepositoryMongo implements IHistoryRepository, AutoCloseable
     }
 
     @Override
-    public Optional<HistoryContent> getById(String id) {
+    public Optional<HistoryContent> getById(UUID id) {
         Objects.requireNonNull(id, "id must not be null");
         return Optional.ofNullable(collection.find(Filters.eq("_id", id)).first());
     }
@@ -95,7 +100,7 @@ public class HistoryRepositoryMongo implements IHistoryRepository, AutoCloseable
     }
 
     @Override
-    public boolean deleteById(String id) {
+    public boolean deleteById(UUID id) {
         Objects.requireNonNull(id, "id must not be null");
         DeleteResult result =
                 collection.deleteOne(Filters.eq("_id", id));
