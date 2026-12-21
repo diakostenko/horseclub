@@ -1,0 +1,144 @@
+package ru.sfedu.horseclub.api.jdbc;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import ru.sfedu.horseclub.api.ICrudRepository;
+import ru.sfedu.horseclub.exception.RepositoryException;
+import ru.sfedu.horseclub.model.LongIdentifiable;
+import java.sql.*;
+import java.util.*;
+import java.util.stream.Collectors;
+
+public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepository<T> {
+    private static final Logger log = LogManager.getLogger(JdbcCrudRepository.class);
+
+    private final Connection connection;
+    private final IJdbcEntityMapper<T> mapper;
+
+    public JdbcCrudRepository(DbConnectionProvider provider, IJdbcEntityMapper<T> mapper) {
+        Objects.requireNonNull(provider, "provider must not be null");
+        this.mapper = Objects.requireNonNull(mapper, "mapper must not be null");
+        this.connection = provider.getConnection();
+        try {
+            createTableIfNotExists();
+        } catch (RepositoryException e) {
+            close();
+            throw e;
+        }
+    }
+
+    private void createTableIfNotExists() {
+        String columns = mapper.getColumns().entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue())
+                .collect(Collectors.joining(", "));
+        String sql = "CREATE TABLE IF NOT EXISTS " + mapper.getTableName() + " ("
+                + IJdbcEntityMapper.ID_COLUMN + " BIGINT PRIMARY KEY, " + columns + ")";
+        log.debug("createTableIfNotExists[1]: {}", sql);
+        try (Statement st = connection.createStatement()) {
+            st.execute(sql);
+        } catch (SQLException e) {
+            log.error("createTableIfNotExists[2]: {}", e.getMessage());
+            throw new RepositoryException("Cannot create table " + mapper.getTableName(), e);
+        }
+    }
+
+    @Override
+    public void create(T entity) {
+        Objects.requireNonNull(entity, "entity must not be null");
+        Objects.requireNonNull(entity.getId(), "entity id must not be null");
+        List<String> names = columnNames();
+        String sql = "INSERT INTO " + mapper.getTableName() + " ("
+                + String.join(", ", names) + ", " + IJdbcEntityMapper.ID_COLUMN + ") VALUES ("
+                + String.join(", ", Collections.nCopies(names.size() + 1, "?")) + ")";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            mapper.bind(ps, entity);
+            ps.setLong(names.size() + 1, entity.getId());
+            ps.executeUpdate();
+            log.info("create[3]: {} id={}", mapper.getTableName(), entity.getId());
+        } catch (SQLException e) {
+            log.error("create[4]: {}", e.getMessage());
+            throw new RepositoryException("Cannot insert into " + mapper.getTableName(), e);
+        }
+    }
+
+    @Override
+    public Optional<T> readById(Long id) {
+        Objects.requireNonNull(id, "id must not be null");
+        String sql = "SELECT * FROM " + mapper.getTableName() + " WHERE " + IJdbcEntityMapper.ID_COLUMN + " = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(mapper.map(rs)) : Optional.empty();
+            }
+        } catch (SQLException e) {
+            log.error("readById[5]: {}", e.getMessage());
+            throw new RepositoryException("Cannot read " + mapper.getTableName() + " id=" + id, e);
+        }
+    }
+
+    @Override
+    public List<T> readAll() {
+        String sql = "SELECT * FROM " + mapper.getTableName() + " ORDER BY " + IJdbcEntityMapper.ID_COLUMN;
+        try (Statement st = connection.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            List<T> result = new ArrayList<>();
+            while (rs.next()) {
+                result.add(mapper.map(rs));
+            }
+            log.debug("readAll[6]: {} rows={}", mapper.getTableName(), result.size());
+            return result;
+        } catch (SQLException e) {
+            log.error("readAll[7]: {}", e.getMessage());
+            throw new RepositoryException("Cannot read " + mapper.getTableName(), e);
+        }
+    }
+
+    @Override
+    public boolean update(T entity) {
+        Objects.requireNonNull(entity, "entity must not be null");
+        Objects.requireNonNull(entity.getId(), "entity id must not be null");
+        List<String> names = columnNames();
+        String set = names.stream().map(n -> n + " = ?").collect(Collectors.joining(", "));
+        String sql = "UPDATE " + mapper.getTableName() + " SET " + set
+                + " WHERE " + IJdbcEntityMapper.ID_COLUMN + " = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            mapper.bind(ps, entity);
+            ps.setLong(names.size() + 1, entity.getId());
+            boolean updated = ps.executeUpdate() == 1;
+            log.info("update[8]: {} id={} updated={}", mapper.getTableName(), entity.getId(), updated);
+            return updated;
+        } catch (SQLException e) {
+            log.error("update[9]: {}", e.getMessage());
+            throw new RepositoryException("Cannot update " + mapper.getTableName(), e);
+        }
+    }
+
+    @Override
+    public boolean deleteById(Long id) {
+        Objects.requireNonNull(id, "id must not be null");
+        String sql = "DELETE FROM " + mapper.getTableName() + " WHERE " + IJdbcEntityMapper.ID_COLUMN + " = ?";
+        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+            ps.setLong(1, id);
+            boolean deleted = ps.executeUpdate() == 1;
+            log.info("deleteById[10]: {} id={} deleted={}", mapper.getTableName(), id, deleted);
+            return deleted;
+        } catch (SQLException e) {
+            log.error("deleteById[11]: {}", e.getMessage());
+            throw new RepositoryException("Cannot delete from " + mapper.getTableName(), e);
+        }
+    }
+
+    @Override
+    public void close() {
+        try {
+            connection.close();
+            log.debug("close[12]: connection closed");
+        } catch (SQLException e) {
+            log.error("close[13]: {}", e.getMessage());
+            throw new RepositoryException("Cannot close connection", e);
+        }
+    }
+
+    private List<String> columnNames() {
+        return new ArrayList<>(mapper.getColumns().keySet());
+    }
+}
