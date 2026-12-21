@@ -20,4 +20,15 @@
     <entry key="horseclub.mongo.uri">mongodb://localhost:27017/</entry>
     <entry key="horseclub.mongo.db">horseclub</entry>
     <entry key="horseclub.mongo.history.collection">history_test</entry>
+
+    <entry key="ru.sfedu.horseclub.db.platform">HSQLDB</entry>
+    <entry key="ru.sfedu.horseclub.db.url">jdbc:hsqldb:mem:horseclub_test</entry>
+    <entry key="ru.sfedu.horseclub.db.user">SA</entry>
+    <entry key="ru.sfedu.horseclub.db.password"></entry>
+    <!-- MySQL:
+    <entry key="ru.sfedu.horseclub.db.platform">MYSQL</entry>
+    <entry key="ru.sfedu.horseclub.db.url">jdbc:mysql://localhost:3306/horseclub_test</entry>
+    <entry key="ru.sfedu.horseclub.db.user">horseclub</entry>
+    <entry key="ru.sfedu.horseclub.db.password">...</entry>
+    -->
 </properties>
