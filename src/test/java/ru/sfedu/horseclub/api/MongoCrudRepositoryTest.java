@@ -32,6 +32,7 @@ import java.util.Collections;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 public class MongoCrudRepositoryTest {
     private static final String TEST_CONFIG = "src/test/resources/test-environment.properties";
@@ -253,5 +254,19 @@ public class MongoCrudRepositoryTest {
             }
             client.getDatabase(db).getCollection(clientCollection).drop();
         }
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void constructorRejectsInvalidUri() {
+        try (MongoCrudRepository<Person> ignored =
+                     new MongoCrudRepository<>("not-a-uri", db, collection, Person.class)) {
+            fail("Expected IllegalArgumentException");
+        }
+    }
+
+    @Test(expected = IllegalStateException.class)
+    public void closedRepositoryRejectsRead() {
+        repository.close();
+        repository.readAll();
     }
 }
