@@ -9,6 +9,8 @@ import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
 import com.mongodb.client.result.DeleteResult;
 import com.mongodb.client.result.UpdateResult;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.bson.BsonReader;
 import org.bson.BsonWriter;
 import org.bson.codecs.Codec;
@@ -30,6 +32,8 @@ import static org.bson.codecs.configuration.CodecRegistries.fromProviders;
 import static org.bson.codecs.configuration.CodecRegistries.fromRegistries;
 
 public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRepository<T> {
+    private static final Logger log = LogManager.getLogger(MongoCrudRepository.class);
+
     private final MongoClient mongoClient;
     private final MongoCollection<T> collection;
 
@@ -49,6 +53,7 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
                 .build();
         mongoClient = MongoClients.create(settings);
         collection = mongoClient.getDatabase(dbName).getCollection(collectionName, entityType);
+        log.info("MongoCrudRepository[0]: connected to {}/{}", dbName, collectionName);
     }
 
     @Override
@@ -56,17 +61,23 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
         Objects.requireNonNull(entity, "entity must not be null");
         Objects.requireNonNull(entity.getId(), "entity id must not be null");
         collection.insertOne(entity);
+        log.info("create[1]: {} id={}", collection.getNamespace().getCollectionName(), entity.getId());
     }
 
     @Override
     public Optional<T> readById(Long id) {
         Objects.requireNonNull(id, "id must not be null");
-        return Optional.ofNullable(collection.find(Filters.eq("_id", id)).first());
+        Optional<T> result = Optional.ofNullable(collection.find(Filters.eq("_id", id)).first());
+        log.debug("readById[2]: {} id={} found={}",
+                collection.getNamespace().getCollectionName(), id, result.isPresent());
+        return result;
     }
 
     @Override
     public List<T> readAll() {
-        return collection.find().into(new ArrayList<>());
+        List<T> result = collection.find().into(new ArrayList<>());
+        log.debug("readAll[3]: {} rows={}", collection.getNamespace().getCollectionName(), result.size());
+        return result;
     }
 
     @Override
@@ -77,19 +88,26 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
                 Filters.eq("_id", entity.getId()),
                 entity,
                 new ReplaceOptions().upsert(false));
-        return result.getMatchedCount() == 1;
+        boolean updated = result.getMatchedCount() == 1;
+        log.info("update[4]: {} id={} updated={}",
+                collection.getNamespace().getCollectionName(), entity.getId(), updated);
+        return updated;
     }
 
     @Override
     public boolean deleteById(Long id) {
         Objects.requireNonNull(id, "id must not be null");
         DeleteResult result = collection.deleteOne(Filters.eq("_id", id));
-        return result.getDeletedCount() == 1;
+        boolean deleted = result.getDeletedCount() == 1;
+        log.info("deleteById[5]: {} id={} deleted={}",
+                collection.getNamespace().getCollectionName(), id, deleted);
+        return deleted;
     }
 
     @Override
     public void close() {
         mongoClient.close();
+        log.debug("close[6]: disconnected");
     }
 
     private static final class LocalTimeCodec implements Codec<LocalTime> {
