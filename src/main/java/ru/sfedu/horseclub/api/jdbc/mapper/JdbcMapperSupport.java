@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -20,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 public final class JdbcMapperSupport {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -136,20 +136,18 @@ public final class JdbcMapperSupport {
     public static <E extends Enum<E>> E getEnum(ResultSet rs, String column, Class<E> enumType)
             throws SQLException {
         String value = rs.getString(column);
-        return value == null ? null : Enum.valueOf(enumType, value);
+        if (value == null) return null;
+        try {
+            return Enum.valueOf(enumType, value);
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("Unknown " + enumType.getSimpleName() + " value '" + value + "' in " + column, e);
+        }
     }
 
-    public static <E extends LongIdentifiable> E getEntity(ResultSet rs, String column, EntityFactory<E> factory)
+    public static <E extends LongIdentifiable> E getEntity(ResultSet rs, String column, Function<Long, E> factory)
             throws SQLException {
         Long id = getLong(rs, column);
-        if (id == null) return null;
-        E entity = factory.create();
-        try {
-            entity.getClass().getMethod("setId", Long.class).invoke(entity, id);
-        } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException e) {
-            throw new SQLException("Cannot set ID on " + entity.getClass().getName(), e);
-        }
-        return entity;
+        return id == null ? null : factory.apply(id);
     }
 
     public static List<String> getStringList(ResultSet rs, String column) throws SQLException {
@@ -178,9 +176,5 @@ public final class JdbcMapperSupport {
         } catch (IOException e) {
             throw new SQLException("Cannot deserialize JSON from " + column, e);
         }
-    }
-
-    public interface EntityFactory<E extends LongIdentifiable> {
-        E create();
     }
 }

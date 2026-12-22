@@ -52,7 +52,11 @@ public class InsurancePolicyJdbcMapper implements IJdbcEntityMapper<InsurancePol
         policy.setCoverageStart(JdbcMapperSupport.getDate(rs, "coverage_start"));
         policy.setCoverageEnd(JdbcMapperSupport.getDate(rs, "coverage_end"));
         policy.setCoverageLimit(JdbcMapperSupport.getBigDecimal(rs, "coverage_limit"));
-        policy.setInsuredInstructor(JdbcMapperSupport.getEntity(rs, "insured_instructor_id", Instructor::new));
+        policy.setInsuredInstructor(JdbcMapperSupport.getEntity(rs, "insured_instructor_id", id -> {
+            Instructor instructor = new Instructor();
+            instructor.setId(id);
+            return instructor;
+        }));
         return policy;
     }
 }

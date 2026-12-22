@@ -46,7 +46,11 @@ public class InstructorJdbcMapper implements IJdbcEntityMapper<Instructor> {
         instructor.setCertificateNumber(rs.getString("certificate_number"));
         instructor.setActiveSince(JdbcMapperSupport.getDate(rs, "active_since"));
         instructor.setMaximumGroupSize(JdbcMapperSupport.getInteger(rs, "maximum_group_size"));
-        instructor.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", Person::new));
+        instructor.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", id -> {
+            Person person = new Person();
+            person.setId(id);
+            return person;
+        }));
         return instructor;
     }
 }

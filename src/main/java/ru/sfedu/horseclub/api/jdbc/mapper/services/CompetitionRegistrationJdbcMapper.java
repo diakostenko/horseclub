@@ -53,9 +53,21 @@ public class CompetitionRegistrationJdbcMapper implements IJdbcEntityMapper<Comp
         registration.setStatus(JdbcMapperSupport.getEnum(rs, "status", RegistrationStatus.class));
         registration.setResultPlacement(JdbcMapperSupport.getInteger(rs, "result_placement"));
         registration.setScore(JdbcMapperSupport.getDouble(rs, "score"));
-        registration.setCompetition(JdbcMapperSupport.getEntity(rs, "competition_id", Competition::new));
-        registration.setClient(JdbcMapperSupport.getEntity(rs, "client_id", Client::new));
-        registration.setHorse(JdbcMapperSupport.getEntity(rs, "horse_id", Horse::new));
+        registration.setCompetition(JdbcMapperSupport.getEntity(rs, "competition_id", id -> {
+            Competition competition = new Competition();
+            competition.setId(id);
+            return competition;
+        }));
+        registration.setClient(JdbcMapperSupport.getEntity(rs, "client_id", id -> {
+            Client client = new Client();
+            client.setId(id);
+            return client;
+        }));
+        registration.setHorse(JdbcMapperSupport.getEntity(rs, "horse_id", id -> {
+            Horse horse = new Horse();
+            horse.setId(id);
+            return horse;
+        }));
         return registration;
     }
 }

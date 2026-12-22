@@ -47,7 +47,11 @@ public class EmployeeMealJdbcMapper implements IJdbcEntityMapper<EmployeeMeal> {
         meal.setMealType(JdbcMapperSupport.getEnum(rs, "meal_type", MealType.class));
         meal.setMenuDescription(rs.getString("menu_description"));
         meal.setDietaryNotes(rs.getString("dietary_notes"));
-        meal.setEmployee(JdbcMapperSupport.getEntity(rs, "employee_id", Employee::new));
+        meal.setEmployee(JdbcMapperSupport.getEntity(rs, "employee_id", id -> {
+            Employee employee = new Employee();
+            employee.setId(id);
+            return employee;
+        }));
         return meal;
     }
 }

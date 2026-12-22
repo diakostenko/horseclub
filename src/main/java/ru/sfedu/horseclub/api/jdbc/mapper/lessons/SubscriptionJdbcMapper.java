@@ -50,7 +50,11 @@ public class SubscriptionJdbcMapper implements IJdbcEntityMapper<Subscription> {
         subscription.setIncludedSessions(JdbcMapperSupport.getInteger(rs, "included_sessions"));
         subscription.setStatus(JdbcMapperSupport.getEnum(rs, "status", SubscriptionStatus.class));
         subscription.setTerms(rs.getString("terms"));
-        subscription.setClient(JdbcMapperSupport.getEntity(rs, "client_id", Client::new));
+        subscription.setClient(JdbcMapperSupport.getEntity(rs, "client_id", id -> {
+            Client client = new Client();
+            client.setId(id);
+            return client;
+        }));
         return subscription;
     }
 }

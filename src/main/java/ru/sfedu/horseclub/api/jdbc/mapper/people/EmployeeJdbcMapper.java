@@ -46,7 +46,11 @@ public class EmployeeJdbcMapper implements IJdbcEntityMapper<Employee> {
         employee.setEmploymentStatus(
                 JdbcMapperSupport.getEnum(rs, "employment_status", EmploymentStatus.class));
         employee.setContractType(JdbcMapperSupport.getEnum(rs, "contract_type", ContractType.class));
-        employee.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", Person::new));
+        employee.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", id -> {
+            Person person = new Person();
+            person.setId(id);
+            return person;
+        }));
         return employee;
     }
 }

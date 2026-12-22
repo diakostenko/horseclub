@@ -63,6 +63,10 @@ public class JdbcCrudRepositoryTest {
     public void testCreateNullId() {
         repo.create(new JdbcTestEntity(null, "a", 1));
     }
+    @Test(expected = NullPointerException.class)
+    public void testCreateNullEntity() {
+        repo.create(null);
+    }
 
     // readById
     @Test public void testReadById() {

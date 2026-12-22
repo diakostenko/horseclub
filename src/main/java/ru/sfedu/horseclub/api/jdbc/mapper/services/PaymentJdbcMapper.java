@@ -62,11 +62,27 @@ public class PaymentJdbcMapper implements IJdbcEntityMapper<Payment> {
         payment.setMethod(JdbcMapperSupport.getEnum(rs, "payment_method", PaymentMethod.class));
         payment.setPaidAt(JdbcMapperSupport.getTimestamp(rs, "paid_at"));
         payment.setTransactionReference(rs.getString("transaction_reference"));
-        payment.setBooking(JdbcMapperSupport.getEntity(rs, "booking_id", Booking::new));
-        payment.setSubscription(JdbcMapperSupport.getEntity(rs, "subscription_id", Subscription::new));
-        payment.setRental(JdbcMapperSupport.getEntity(rs, "rental_id", Rental::new));
+        payment.setBooking(JdbcMapperSupport.getEntity(rs, "booking_id", id -> {
+            Booking booking = new Booking();
+            booking.setId(id);
+            return booking;
+        }));
+        payment.setSubscription(JdbcMapperSupport.getEntity(rs, "subscription_id", id -> {
+            Subscription subscription = new Subscription();
+            subscription.setId(id);
+            return subscription;
+        }));
+        payment.setRental(JdbcMapperSupport.getEntity(rs, "rental_id", id -> {
+            Rental rental = new Rental();
+            rental.setId(id);
+            return rental;
+        }));
         payment.setCompetitionRegistration(
-                JdbcMapperSupport.getEntity(rs, "competition_registration_id", CompetitionRegistration::new));
+                JdbcMapperSupport.getEntity(rs, "competition_registration_id", id -> {
+                    CompetitionRegistration registration = new CompetitionRegistration();
+                    registration.setId(id);
+                    return registration;
+                }));
         return payment;
     }
 }

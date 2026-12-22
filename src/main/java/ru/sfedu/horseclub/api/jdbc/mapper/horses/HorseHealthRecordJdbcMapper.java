@@ -50,7 +50,11 @@ public class HorseHealthRecordJdbcMapper implements IJdbcEntityMapper<HorseHealt
         record.setPractitionerName(rs.getString("practitioner_name"));
         record.setFollowUpDate(JdbcMapperSupport.getDate(rs, "follow_up_date"));
         record.setOutcome(rs.getString("outcome"));
-        record.setHorse(JdbcMapperSupport.getEntity(rs, "horse_id", Horse::new));
+        record.setHorse(JdbcMapperSupport.getEntity(rs, "horse_id", id -> {
+            Horse horse = new Horse();
+            horse.setId(id);
+            return horse;
+        }));
         return record;
     }
 }

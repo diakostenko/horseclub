@@ -50,7 +50,11 @@ public class ClientJdbcMapper implements IJdbcEntityMapper<Client> {
         client.setPreferredDiscipline(
                 JdbcMapperSupport.getEnum(rs, "preferred_discipline", TrainingDiscipline.class));
         client.setRidingGoals(rs.getString("riding_goals"));
-        client.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", Person::new));
+        client.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", id -> {
+            Person person = new Person();
+            person.setId(id);
+            return person;
+        }));
         return client;
     }
 }

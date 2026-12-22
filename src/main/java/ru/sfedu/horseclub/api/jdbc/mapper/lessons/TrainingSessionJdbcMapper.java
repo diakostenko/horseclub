@@ -56,9 +56,21 @@ public class TrainingSessionJdbcMapper implements IJdbcEntityMapper<TrainingSess
         session.setMaxParticipants(JdbcMapperSupport.getInteger(rs, "max_participants"));
         session.setSessionObjective(rs.getString("session_objective"));
         session.setInstructorNotes(rs.getString("instructor_notes"));
-        session.setInstructor(JdbcMapperSupport.getEntity(rs, "instructor_id", Instructor::new));
-        session.setArena(JdbcMapperSupport.getEntity(rs, "arena_id", Arena::new));
-        session.setTrainingType(JdbcMapperSupport.getEntity(rs, "training_type_id", TrainingType::new));
+        session.setInstructor(JdbcMapperSupport.getEntity(rs, "instructor_id", id -> {
+            Instructor instructor = new Instructor();
+            instructor.setId(id);
+            return instructor;
+        }));
+        session.setArena(JdbcMapperSupport.getEntity(rs, "arena_id", id -> {
+            Arena arena = new Arena();
+            arena.setId(id);
+            return arena;
+        }));
+        session.setTrainingType(JdbcMapperSupport.getEntity(rs, "training_type_id", id -> {
+            TrainingType type = new TrainingType();
+            type.setId(id);
+            return type;
+        }));
         return session;
     }
 }

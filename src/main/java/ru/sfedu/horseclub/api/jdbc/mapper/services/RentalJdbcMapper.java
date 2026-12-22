@@ -56,9 +56,21 @@ public class RentalJdbcMapper implements IJdbcEntityMapper<Rental> {
         rental.setReturnedAt(JdbcMapperSupport.getTimestamp(rs, "returned_at"));
         rental.setReturnCondition(rs.getString("return_condition"));
         rental.setNotes(rs.getString("notes"));
-        rental.setClient(JdbcMapperSupport.getEntity(rs, "client_id", Client::new));
-        rental.setHorse(JdbcMapperSupport.getEntity(rs, "horse_id", Horse::new));
-        rental.setEquipment(JdbcMapperSupport.getEntity(rs, "equipment_id", Equipment::new));
+        rental.setClient(JdbcMapperSupport.getEntity(rs, "client_id", id -> {
+            Client client = new Client();
+            client.setId(id);
+            return client;
+        }));
+        rental.setHorse(JdbcMapperSupport.getEntity(rs, "horse_id", id -> {
+            Horse horse = new Horse();
+            horse.setId(id);
+            return horse;
+        }));
+        rental.setEquipment(JdbcMapperSupport.getEntity(rs, "equipment_id", id -> {
+            Equipment equipment = new Equipment();
+            equipment.setId(id);
+            return equipment;
+        }));
         return rental;
     }
 }

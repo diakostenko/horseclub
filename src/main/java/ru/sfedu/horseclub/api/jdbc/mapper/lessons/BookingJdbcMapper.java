@@ -50,9 +50,21 @@ public class BookingJdbcMapper implements IJdbcEntityMapper<Booking> {
         booking.setStatus(JdbcMapperSupport.getEnum(rs, "status", BookingStatus.class));
         booking.setCancelledAt(JdbcMapperSupport.getTimestamp(rs, "cancelled_at"));
         booking.setCancellationReason(rs.getString("cancellation_reason"));
-        booking.setClient(JdbcMapperSupport.getEntity(rs, "client_id", Client::new));
-        booking.setTraining(JdbcMapperSupport.getEntity(rs, "training_id", TrainingSession::new));
-        booking.setSubscription(JdbcMapperSupport.getEntity(rs, "subscription_id", Subscription::new));
+        booking.setClient(JdbcMapperSupport.getEntity(rs, "client_id", id -> {
+            Client client = new Client();
+            client.setId(id);
+            return client;
+        }));
+        booking.setTraining(JdbcMapperSupport.getEntity(rs, "training_id", id -> {
+            TrainingSession training = new TrainingSession();
+            training.setId(id);
+            return training;
+        }));
+        booking.setSubscription(JdbcMapperSupport.getEntity(rs, "subscription_id", id -> {
+            Subscription subscription = new Subscription();
+            subscription.setId(id);
+            return subscription;
+        }));
         return booking;
     }
 }

@@ -46,8 +46,16 @@ public class ResponsiblePersonJdbcMapper implements IJdbcEntityMapper<Responsibl
         responsible.setAuthorizedPickup(JdbcMapperSupport.getBoolean(rs, "authorized_pickup"));
         responsible.setValidFrom(JdbcMapperSupport.getDate(rs, "valid_from"));
         responsible.setValidUntil(JdbcMapperSupport.getDate(rs, "valid_until"));
-        responsible.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", Person::new));
-        responsible.setClient(JdbcMapperSupport.getEntity(rs, "client_id", Client::new));
+        responsible.setPerson(JdbcMapperSupport.getEntity(rs, "person_id", id -> {
+            Person person = new Person();
+            person.setId(id);
+            return person;
+        }));
+        responsible.setClient(JdbcMapperSupport.getEntity(rs, "client_id", id -> {
+            Client client = new Client();
+            client.setId(id);
+            return client;
+        }));
         return responsible;
     }
 }

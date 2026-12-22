@@ -6,6 +6,7 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.horses.HorseSex;
 import ru.sfedu.horseclub.model.horses.HorseTrainingLevel;
@@ -68,8 +69,10 @@ public class HorseJdbcMapperTest {
         assertEquals(Long.valueOf(7L), loaded.getCurrentStall().getId());
     }
 
-    @Test(expected = NullPointerException.class)
-    public void testCreateNull() {
-        repo.create(null);
+    @Test(expected = RepositoryException.class)
+    public void testCreateWithoutRegisteredName() {
+        Horse horse = new Horse();
+        horse.setId(1L);
+        repo.create(horse);
     }
 }

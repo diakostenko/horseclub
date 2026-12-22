@@ -50,7 +50,11 @@ public class ArenaScheduleJdbcMapper implements IJdbcEntityMapper<ArenaSchedule>
         schedule.setValidFrom(JdbcMapperSupport.getDate(rs, "valid_from"));
         schedule.setValidUntil(JdbcMapperSupport.getDate(rs, "valid_until"));
         schedule.setNotes(rs.getString("notes"));
-        schedule.setArena(JdbcMapperSupport.getEntity(rs, "arena_id", Arena::new));
+        schedule.setArena(JdbcMapperSupport.getEntity(rs, "arena_id", id -> {
+            Arena arena = new Arena();
+            arena.setId(id);
+            return arena;
+        }));
         return schedule;
     }
 }
