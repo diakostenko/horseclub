@@ -1,7 +1,5 @@
 package ru.sfedu.horseclub.api;
 
-import com.mongodb.MongoTimeoutException;
-import com.mongodb.MongoWriteException;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import org.junit.After;
@@ -9,6 +7,7 @@ import org.junit.Before;
 import org.junit.Test;
 import ru.sfedu.horseclub.Constants;
 import ru.sfedu.horseclub.TestBase;
+import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.history.HistoryContent;
 import ru.sfedu.horseclub.model.history.HistoryStatus;
 import ru.sfedu.horseclub.utils.ConfigurationUtilProperties;
@@ -87,14 +86,14 @@ public class HistoryRepositoryMongoTest extends TestBase {
         repo.save(null);
     }
 
-    @Test(expected = MongoWriteException.class)
+    @Test(expected = RepositoryException.class)
     public void testSaveDuplicateId() {
         HistoryContent h = history("saveHorse");
         repo.save(h);
         repo.save(h);
     }
 
-    @Test(expected = MongoTimeoutException.class)
+    @Test(expected = RepositoryException.class)
     public void testSaveDatabaseUnavailable() {
         new HistoryRepositoryMongo("mongodb://localhost:1/?serverSelectionTimeoutMS=500", db, collection)
                 .save(history("saveHorse"));

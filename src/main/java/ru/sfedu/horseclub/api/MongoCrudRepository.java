@@ -60,14 +60,16 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
     public void create(T entity) {
         Objects.requireNonNull(entity, "entity must not be null");
         Objects.requireNonNull(entity.getId(), "entity id must not be null");
-        collection.insertOne(entity);
+        MongoCalls.execute("Cannot insert entity id=" + entity.getId(),
+                () -> collection.insertOne(entity));
         log.info("create[1]: {} id={}", collection.getNamespace().getCollectionName(), entity.getId());
     }
 
     @Override
     public Optional<T> readById(Long id) {
         Objects.requireNonNull(id, "id must not be null");
-        Optional<T> result = Optional.ofNullable(collection.find(Filters.eq("_id", id)).first());
+        Optional<T> result = MongoCalls.execute("Cannot read entity id=" + id,
+                () -> Optional.ofNullable(collection.find(Filters.eq("_id", id)).first()));
         log.debug("readById[2]: {} id={} found={}",
                 collection.getNamespace().getCollectionName(), id, result.isPresent());
         return result;
@@ -75,7 +77,8 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
 
     @Override
     public List<T> readAll() {
-        List<T> result = collection.find().into(new ArrayList<>());
+        List<T> result = MongoCalls.execute("Cannot read entities",
+                () -> collection.find().into(new ArrayList<>()));
         log.debug("readAll[3]: {} rows={}", collection.getNamespace().getCollectionName(), result.size());
         return result;
     }
@@ -84,10 +87,11 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
     public boolean update(T entity) {
         Objects.requireNonNull(entity, "entity must not be null");
         Objects.requireNonNull(entity.getId(), "entity id must not be null");
-        UpdateResult result = collection.replaceOne(
-                Filters.eq("_id", entity.getId()),
-                entity,
-                new ReplaceOptions().upsert(false));
+        UpdateResult result = MongoCalls.execute("Cannot update entity id=" + entity.getId(),
+                () -> collection.replaceOne(
+                        Filters.eq("_id", entity.getId()),
+                        entity,
+                        new ReplaceOptions().upsert(false)));
         boolean updated = result.getMatchedCount() == 1;
         log.info("update[4]: {} id={} updated={}",
                 collection.getNamespace().getCollectionName(), entity.getId(), updated);
@@ -97,7 +101,8 @@ public class MongoCrudRepository<T extends LongIdentifiable> implements ICrudRep
     @Override
     public boolean deleteById(Long id) {
         Objects.requireNonNull(id, "id must not be null");
-        DeleteResult result = collection.deleteOne(Filters.eq("_id", id));
+        DeleteResult result = MongoCalls.execute("Cannot delete entity id=" + id,
+                () -> collection.deleteOne(Filters.eq("_id", id)));
         boolean deleted = result.getDeletedCount() == 1;
         log.info("deleteById[5]: {} id={} deleted={}",
                 collection.getNamespace().getCollectionName(), id, deleted);

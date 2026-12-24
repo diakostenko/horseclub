@@ -55,41 +55,47 @@ public class HistoryRepositoryMongo implements IHistoryRepository, AutoCloseable
     @Override
     public void save(HistoryContent content) {
         Objects.requireNonNull(content, "content must not be null");
-        collection.insertOne(content);
+        MongoCalls.execute("Cannot save history " + content.getId(),
+                () -> collection.insertOne(content));
         log.debug("save[1]: saved history {}", content.getId());
     }
 
     @Override
     public Optional<HistoryContent> getById(UUID id) {
         Objects.requireNonNull(id, "id must not be null");
-        return Optional.ofNullable(collection.find(Filters.eq("_id", id)).first());
+        return MongoCalls.execute("Cannot read history " + id,
+                () -> Optional.ofNullable(collection.find(Filters.eq("_id", id)).first()));
     }
 
     @Override
     public List<HistoryContent> getAll() {
-        return collection.find().into(new ArrayList<>());
+        return MongoCalls.execute("Cannot read history",
+                () -> collection.find().into(new ArrayList<>()));
     }
 
     @Override
     public List<HistoryContent> getByClassName(String className) {
         Objects.requireNonNull(className, "className must not be null");
-        return collection.find(Filters.eq("className", className)).into(new ArrayList<>());
+        return MongoCalls.execute("Cannot read history by className",
+                () -> collection.find(Filters.eq("className", className)).into(new ArrayList<>()));
     }
 
     @Override
     public List<HistoryContent> getByMethodName(String methodName) {
         Objects.requireNonNull(methodName, "methodName must not be null");
-        return collection.find(Filters.eq("methodName", methodName)).into(new ArrayList<>());
+        return MongoCalls.execute("Cannot read history by methodName",
+                () -> collection.find(Filters.eq("methodName", methodName)).into(new ArrayList<>()));
     }
 
     @Override
     public boolean update(HistoryContent content) {
         Objects.requireNonNull(content, "content must not be null");
         Objects.requireNonNull(content.getId(), "content id must not be null");
-        UpdateResult result = collection.replaceOne(
-                Filters.eq("_id", content.getId()),
-                content,
-                new ReplaceOptions().upsert(false));
+        UpdateResult result = MongoCalls.execute("Cannot update history " + content.getId(),
+                () -> collection.replaceOne(
+                        Filters.eq("_id", content.getId()),
+                        content,
+                        new ReplaceOptions().upsert(false)));
         boolean updated = result.getMatchedCount() == 1;
         if (updated) {
             log.debug("update[1]: updated history {}", content.getId());
@@ -102,8 +108,8 @@ public class HistoryRepositoryMongo implements IHistoryRepository, AutoCloseable
     @Override
     public boolean deleteById(UUID id) {
         Objects.requireNonNull(id, "id must not be null");
-        DeleteResult result =
-                collection.deleteOne(Filters.eq("_id", id));
+        DeleteResult result = MongoCalls.execute("Cannot delete history " + id,
+                () -> collection.deleteOne(Filters.eq("_id", id)));
         boolean deleted = result.getDeletedCount() == 1;
         if (deleted) {
             log.debug("deleteById[1]: deleted history {}", id);

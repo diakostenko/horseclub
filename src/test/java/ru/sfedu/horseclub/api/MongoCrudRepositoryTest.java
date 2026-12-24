@@ -6,6 +6,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import ru.sfedu.horseclub.Constants;
+import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.horses.FlooringType;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.horses.HorseFeedingPlan;
@@ -254,6 +255,52 @@ public class MongoCrudRepositoryTest {
             }
             client.getDatabase(db).getCollection(clientCollection).drop();
         }
+    }
+
+    @Test(expected = RepositoryException.class)
+    public void createRejectsDuplicateId() {
+        repository.create(person(8L, "Alex"));
+        repository.create(person(8L, "Sam"));
+    }
+
+    @Test(expected = RepositoryException.class)
+    public void createFailsWhenDatabaseUnavailable() {
+        try (MongoCrudRepository<Person> unavailable = unavailableRepository()) {
+            unavailable.create(person(9L, "Alex"));
+        }
+    }
+
+    @Test(expected = RepositoryException.class)
+    public void readByIdFailsWhenDatabaseUnavailable() {
+        try (MongoCrudRepository<Person> unavailable = unavailableRepository()) {
+            unavailable.readById(9L);
+        }
+    }
+
+    @Test(expected = RepositoryException.class)
+    public void readAllFailsWhenDatabaseUnavailable() {
+        try (MongoCrudRepository<Person> unavailable = unavailableRepository()) {
+            unavailable.readAll();
+        }
+    }
+
+    @Test(expected = RepositoryException.class)
+    public void updateFailsWhenDatabaseUnavailable() {
+        try (MongoCrudRepository<Person> unavailable = unavailableRepository()) {
+            unavailable.update(person(9L, "Alex"));
+        }
+    }
+
+    @Test(expected = RepositoryException.class)
+    public void deleteFailsWhenDatabaseUnavailable() {
+        try (MongoCrudRepository<Person> unavailable = unavailableRepository()) {
+            unavailable.deleteById(9L);
+        }
+    }
+
+    private MongoCrudRepository<Person> unavailableRepository() {
+        return new MongoCrudRepository<>(
+                "mongodb://localhost:1/?serverSelectionTimeoutMS=500", db, collection, Person.class);
     }
 
     @Test(expected = IllegalArgumentException.class)
