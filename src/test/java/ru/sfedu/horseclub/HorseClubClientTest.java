@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class HorseClubClientTest {
@@ -25,6 +27,7 @@ public class HorseClubClientTest {
 
     @Test
     public void logBasicSystemInfoWhenSystemPropertiesAreMissing() {
+        new HorseClubClient();
         String[] propertyNames = {
                 "os.name", "os.version", "java.version", "java.home",
                 "java.class.path", "java.library.path", "user.home", "user.dir"
@@ -46,5 +49,32 @@ public class HorseClubClientTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void runReturnsSuccessWhenCommandCompletes() {
+        String[] arguments = {"csv", "Horse", "read-all"};
+        HorseClubClient client = new HorseClubClient(actualArguments ->
+                assertArrayEquals(arguments, actualArguments));
+
+        assertEquals(HorseClubClient.EXIT_SUCCESS, client.run(arguments));
+    }
+
+    @Test
+    public void runReturnsUsageCodeForInvalidCommand() {
+        HorseClubClient client = new HorseClubClient(arguments -> {
+            throw new ru.sfedu.horseclub.cli.CliUsageException("invalid arguments");
+        });
+
+        assertEquals(HorseClubClient.EXIT_USAGE, client.run(new String[0]));
+    }
+
+    @Test
+    public void runReturnsFailureCodeForExecutionError() {
+        HorseClubClient client = new HorseClubClient(arguments -> {
+            throw new IOException("test execution failure");
+        });
+
+        assertEquals(HorseClubClient.EXIT_FAILURE, client.run(new String[]{"csv", "Horse", "read-all"}));
     }
 }

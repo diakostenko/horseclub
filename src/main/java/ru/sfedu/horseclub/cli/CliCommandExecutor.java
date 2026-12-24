@@ -63,12 +63,7 @@ public class CliCommandExecutor {
         registerEntities();
     }
 
-    /**
-     * Executes one CRUD command, records its outcome in MongoDB, and closes the repositories.
-     *
-     * @param arguments CLI arguments in provider/entity/operation order
-     * @throws IOException when JSON input cannot be read or a result cannot be serialized
-     */
+
     public void execute(String[] arguments) throws IOException {
         OperationContext context = new OperationContext(arguments);
         CliCommand command = null;

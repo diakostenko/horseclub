@@ -2,19 +2,16 @@ package ru.sfedu.horseclub.cli;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Objects;
+import java.nio.file.InvalidPathException;
 
 public class CliCommandParser {
-    /**
-     * Parses one provider/entity/operation command.
-     *
-     * @param arguments provider, entity, operation and operation-specific data
-     * @return parsed command
-     */
+
     public CliCommand parse(String[] arguments) {
-        Objects.requireNonNull(arguments, "arguments must not be null");
+        if (arguments == null) {
+            throw new CliUsageException("arguments must not be null");
+        }
         if (arguments.length < 3) {
-            throw new IllegalArgumentException("Expected: <provider> <entity> <operation> [id|json-file]");
+            throw new CliUsageException("Expected: <provider> <entity> <operation> [id|json-file]");
         }
 
         CliProvider provider = CliProvider.parse(arguments[0]);
@@ -22,7 +19,7 @@ public class CliCommandParser {
         CliOperation operation = CliOperation.parse(arguments[2]);
         int expectedArgumentCount = operation == CliOperation.READ_ALL ? 3 : 4;
         if (arguments.length != expectedArgumentCount) {
-            throw new IllegalArgumentException("Wrong number of arguments for " + operation.name());
+            throw new CliUsageException("Wrong number of arguments for " + operation.name());
         }
 
         if (operation.requiresId()) {
@@ -38,17 +35,21 @@ public class CliCommandParser {
         try {
             return Long.valueOf(requireText(value, "id"));
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid id: " + value, e);
+            throw new CliUsageException("Invalid id: " + value, e);
         }
     }
 
     private Path parsePath(String value) {
-        return Paths.get(requireText(value, "json-file"));
+        try {
+            return Paths.get(requireText(value, "json-file"));
+        } catch (InvalidPathException e) {
+            throw new CliUsageException("Invalid JSON file path: " + value, e);
+        }
     }
 
     private String requireText(String value, String name) {
         if (value == null || value.trim().isEmpty()) {
-            throw new IllegalArgumentException(name + " must not be empty");
+            throw new CliUsageException(name + " must not be empty");
         }
         return value;
     }

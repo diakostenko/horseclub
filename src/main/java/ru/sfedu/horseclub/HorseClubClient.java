@@ -2,12 +2,60 @@ package ru.sfedu.horseclub;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import ru.sfedu.horseclub.cli.CliCommandExecutor;
+import ru.sfedu.horseclub.cli.CliConfigurationLoader;
+import ru.sfedu.horseclub.cli.CliRepositoryFactory;
+import ru.sfedu.horseclub.cli.CliUsageException;
+import ru.sfedu.horseclub.cli.DefaultCliRepositoryFactory;
+import ru.sfedu.horseclub.utils.ConfigurationUtilBase;
+
+import java.io.IOException;
+import java.util.Objects;
 
 public class HorseClubClient {
+    public static final int EXIT_SUCCESS = 0;
+    public static final int EXIT_FAILURE = 1;
+    public static final int EXIT_USAGE = 2;
+
     private static final Logger log = LogManager.getLogger(HorseClubClient.class);
+    private final CliCommandRunner commandRunner;
 
     public HorseClubClient() {
+        this(HorseClubClient::executeCliCommand);
+    }
+
+    HorseClubClient(CliCommandRunner commandRunner) {
+        this.commandRunner = Objects.requireNonNull(commandRunner, "commandRunner must not be null");
         log.debug("HorseClubClient[0]: starting application.........");
+    }
+
+    public static void main(String[] args) {
+        int exitCode = new HorseClubClient().run(args);
+        LogManager.shutdown();
+        if (exitCode != EXIT_SUCCESS) {
+            System.exit(exitCode);
+        }
+    }
+
+    /**
+     * Runs one CLI command without terminating the JVM.
+     *
+     * @param arguments CLI provider, entity, operation and operation data
+     * @return process exit code
+     */
+    public int run(String[] arguments) {
+        logBasicSystemInfo();
+        try {
+            commandRunner.execute(arguments);
+            log.info("Application completed successfully");
+            return EXIT_SUCCESS;
+        } catch (CliUsageException e) {
+            log.error("Invalid command: {}", e.getMessage());
+            return EXIT_USAGE;
+        } catch (Exception e) {
+            log.error("Application failed", e);
+            return EXIT_FAILURE;
+        }
     }
 
     public void logBasicSystemInfo() {
@@ -20,5 +68,17 @@ public class HorseClubClient {
         log.info("User Home Directory: {}", System.getProperty("user.home"));
         log.info("User Working Directory: {}", System.getProperty("user.dir"));
         log.info("Test INFO logging.");
+    }
+
+    private static void executeCliCommand(String[] arguments) throws IOException {
+        ConfigurationUtilBase configuration = CliConfigurationLoader.load();
+        CliRepositoryFactory repositories =
+                new DefaultCliRepositoryFactory(configuration::getConfigurationEntry);
+        new CliCommandExecutor(repositories).execute(arguments);
+    }
+
+    @FunctionalInterface
+    interface CliCommandRunner {
+        void execute(String[] arguments) throws Exception;
     }
 }

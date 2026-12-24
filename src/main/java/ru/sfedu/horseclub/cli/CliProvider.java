@@ -10,9 +10,12 @@ public enum CliProvider {
     XML;
 
     public static CliProvider parse(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new CliUsageException("Provider must not be empty");
+        }
         return Arrays.stream(values())
                 .filter(provider -> provider.name().equals(value.toUpperCase(Locale.ROOT)))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unsupported provider: " + value));
+                .orElseThrow(() -> new CliUsageException("Unsupported provider: " + value));
     }
 }

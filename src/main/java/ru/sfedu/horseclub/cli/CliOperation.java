@@ -17,11 +17,14 @@ public enum CliOperation {
     }
 
     public static CliOperation parse(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            throw new CliUsageException("Operation must not be empty");
+        }
         String normalized = value.toLowerCase(Locale.ROOT);
         return Arrays.stream(values())
                 .filter(operation -> operation.commandName.equals(normalized))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Unsupported operation: " + value));
+                .orElseThrow(() -> new CliUsageException("Unsupported operation: " + value));
     }
 
     public boolean requiresId() {
