@@ -1,6 +1,11 @@
 package ru.sfedu.horseclub.api.jdbc.mapper.horses;
 
 import ru.sfedu.horseclub.api.jdbc.IJdbcEntityMapper;
+import ru.sfedu.horseclub.api.jdbc.JdbcLink;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+import ru.sfedu.horseclub.model.horses.HorseFeedingPlan;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.horses.HorseSex;
 import ru.sfedu.horseclub.model.horses.HorseTrainingLevel;
@@ -38,6 +43,21 @@ public class HorseJdbcMapper implements IJdbcEntityMapper<Horse> {
         Map<String, String> keys = new LinkedHashMap<>();
         keys.put("current_stall_id", "stall");
         return keys;
+    }
+
+    @Override
+    public List<JdbcLink<Horse>> getLinks() {
+        return Collections.singletonList(new JdbcLink<>(
+                "horse_to_feeding_plan", "horse_id", "feeding_plan_id", "horse_feeding_plan",
+                Horse::getFeedingPlans,
+                (horse, ids) -> horse.setFeedingPlans(
+                        ids.stream().map(this::feedingPlan).collect(Collectors.toList()))));
+    }
+
+    private HorseFeedingPlan feedingPlan(Long id) {
+        HorseFeedingPlan plan = new HorseFeedingPlan();
+        plan.setId(id);
+        return plan;
     }
 
     public void bind(PreparedStatement ps, Horse h) throws SQLException {

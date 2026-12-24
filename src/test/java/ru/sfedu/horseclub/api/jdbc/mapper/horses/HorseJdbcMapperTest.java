@@ -9,6 +9,7 @@ import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
 import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.horses.Horse;
+import ru.sfedu.horseclub.model.horses.HorseFeedingPlan;
 import ru.sfedu.horseclub.model.horses.HorseSex;
 import ru.sfedu.horseclub.model.horses.HorseTrainingLevel;
 import ru.sfedu.horseclub.model.horses.HorseWorkStatus;
@@ -16,8 +17,11 @@ import ru.sfedu.horseclub.model.horses.Stall;
 
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Arrays;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 
 public class HorseJdbcMapperTest {
     private DbConnectionProvider provider;
@@ -66,6 +70,32 @@ public class HorseJdbcMapperTest {
         assertEquals(HorseTrainingLevel.INTERMEDIATE, loaded.getTrainingLevel());
         assertEquals(HorseWorkStatus.IN_SERVICE, loaded.getWorkStatus());
         assertEquals(Long.valueOf(7L), loaded.getCurrentStall().getId());
+    }
+
+    @Test
+    public void testFeedingPlansAreSaved() {
+        JdbcTestSchema.insertRow(provider, "horse_feeding_plan", 5L);
+
+        repo.create(horseWithPlan(5L));
+
+        assertEquals(Long.valueOf(5L), repo.readById(1L).get().getFeedingPlans().get(0).getId());
+    }
+
+    @Test
+    public void testMissingFeedingPlanRollsBackCreate() {
+        assertThrows(RepositoryException.class, () -> repo.create(horseWithPlan(99L)));
+
+        assertFalse(repo.readById(1L).isPresent());
+    }
+
+    private Horse horseWithPlan(Long planId) {
+        HorseFeedingPlan plan = new HorseFeedingPlan();
+        plan.setId(planId);
+        Horse horse = new Horse();
+        horse.setId(1L);
+        horse.setRegisteredName("Storm");
+        horse.setFeedingPlans(Arrays.asList(plan));
+        return horse;
     }
 
     @Test(expected = RepositoryException.class)
