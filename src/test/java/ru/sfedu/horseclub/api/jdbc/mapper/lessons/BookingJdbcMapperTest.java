@@ -6,15 +6,14 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.lessons.Booking;
 import ru.sfedu.horseclub.model.lessons.BookingStatus;
 import ru.sfedu.horseclub.model.lessons.Subscription;
 import ru.sfedu.horseclub.model.lessons.TrainingSession;
 import ru.sfedu.horseclub.model.people.Client;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
 
 import static org.junit.Assert.assertEquals;
@@ -26,14 +25,16 @@ public class BookingJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:booking_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "client", 2L);
+        JdbcTestSchema.insertRow(provider, "training_session", 3L);
+        JdbcTestSchema.insertRow(provider, "subscription", 4L);
         repo = new JdbcCrudRepository<>(provider, new BookingJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS booking");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

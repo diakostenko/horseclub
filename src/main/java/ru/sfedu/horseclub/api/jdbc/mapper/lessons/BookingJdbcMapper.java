@@ -32,6 +32,15 @@ public class BookingJdbcMapper implements IJdbcEntityMapper<Booking> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("client_id", "client");
+        keys.put("training_id", "training_session");
+        keys.put("subscription_id", "subscription");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Booking booking) throws SQLException {
         JdbcMapperSupport.setTimestamp(ps, 1, booking.getCreatedAt());
         JdbcMapperSupport.setEnum(ps, 2, booking.getStatus());

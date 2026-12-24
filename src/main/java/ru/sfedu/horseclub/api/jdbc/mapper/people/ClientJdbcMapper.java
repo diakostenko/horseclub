@@ -31,6 +31,13 @@ public class ClientJdbcMapper implements IJdbcEntityMapper<Client> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("person_id", "person");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Client client) throws SQLException {
         JdbcMapperSupport.setDate(ps, 1, client.getMemberSince());
         JdbcMapperSupport.setEnum(ps, 2, client.getStatus());

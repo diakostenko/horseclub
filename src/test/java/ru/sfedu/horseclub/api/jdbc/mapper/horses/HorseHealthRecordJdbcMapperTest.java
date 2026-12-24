@@ -6,13 +6,12 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.horses.HealthEventType;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.horses.HorseHealthRecord;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 
 import static org.junit.Assert.assertEquals;
@@ -24,14 +23,14 @@ public class HorseHealthRecordJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:horse_health_record_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertHorse(provider, 12L);
         repo = new JdbcCrudRepository<>(provider, new HorseHealthRecordJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS horse_health_record");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

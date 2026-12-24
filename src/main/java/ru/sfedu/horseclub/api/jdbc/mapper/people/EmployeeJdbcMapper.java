@@ -29,6 +29,13 @@ public class EmployeeJdbcMapper implements IJdbcEntityMapper<Employee> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("person_id", "person");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Employee employee) throws SQLException {
         ps.setString(1, employee.getJobTitle());
         JdbcMapperSupport.setDate(ps, 2, employee.getHiredOn());

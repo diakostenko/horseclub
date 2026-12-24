@@ -6,14 +6,13 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.people.InsurancePolicy;
 import ru.sfedu.horseclub.model.people.InsuranceType;
 import ru.sfedu.horseclub.model.people.Instructor;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 
 import static org.junit.Assert.assertEquals;
@@ -25,14 +24,14 @@ public class InsurancePolicyJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:insurance_policy_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "instructor", 2L);
         repo = new JdbcCrudRepository<>(provider, new InsurancePolicyJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS insurance_policy");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

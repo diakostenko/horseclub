@@ -33,6 +33,15 @@ public class CompetitionRegistrationJdbcMapper implements IJdbcEntityMapper<Comp
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("competition_id", "competition");
+        keys.put("client_id", "client");
+        keys.put("horse_id", "horse");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, CompetitionRegistration registration) throws SQLException {
         JdbcMapperSupport.setTimestamp(ps, 1, registration.getRegisteredAt());
         ps.setString(2, registration.getCategory());

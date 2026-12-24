@@ -31,8 +31,12 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
         String columns = mapper.getColumns().entrySet().stream()
                 .map(e -> e.getKey() + " " + e.getValue())
                 .collect(Collectors.joining(", "));
+        String foreignKeys = mapper.getForeignKeys().entrySet().stream()
+                .map(e -> ", FOREIGN KEY (" + e.getKey() + ") REFERENCES " + e.getValue()
+                        + " (" + IJdbcEntityMapper.ID_COLUMN + ")")
+                .collect(Collectors.joining());
         String sql = "CREATE TABLE IF NOT EXISTS " + mapper.getTableName() + " ("
-                + IJdbcEntityMapper.ID_COLUMN + " BIGINT PRIMARY KEY, " + columns + ")";
+                + IJdbcEntityMapper.ID_COLUMN + " BIGINT PRIMARY KEY, " + columns + foreignKeys + ")";
         log.debug("createTableIfNotExists[1]: {}", sql);
         try (Statement st = connection.createStatement()) {
             st.execute(sql);

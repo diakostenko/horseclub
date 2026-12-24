@@ -6,13 +6,12 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.people.Employee;
 import ru.sfedu.horseclub.model.people.EmployeeMeal;
 import ru.sfedu.horseclub.model.people.MealType;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -25,14 +24,14 @@ public class EmployeeMealJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:employee_meal_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "employee", 2L);
         repo = new JdbcCrudRepository<>(provider, new EmployeeMealJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS employee_meal");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

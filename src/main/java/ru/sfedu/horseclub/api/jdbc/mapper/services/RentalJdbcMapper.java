@@ -34,6 +34,15 @@ public class RentalJdbcMapper implements IJdbcEntityMapper<Rental> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("client_id", "client");
+        keys.put("horse_id", "horse");
+        keys.put("equipment_id", "equipment");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Rental rental) throws SQLException {
         JdbcMapperSupport.setTimestamp(ps, 1, rental.getStartAt());
         JdbcMapperSupport.setTimestamp(ps, 2, rental.getEndAt());

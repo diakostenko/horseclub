@@ -6,12 +6,11 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.people.Instructor;
 import ru.sfedu.horseclub.model.people.Person;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.Arrays;
 
@@ -24,14 +23,14 @@ public class InstructorJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:instructor_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "person", 2L);
         repo = new JdbcCrudRepository<>(provider, new InstructorJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS instructor");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

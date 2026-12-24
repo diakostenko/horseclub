@@ -6,12 +6,11 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.lessons.Arena;
 import ru.sfedu.horseclub.model.lessons.ArenaSchedule;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -25,14 +24,14 @@ public class ArenaScheduleJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:arena_schedule_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "arena", 7L);
         repo = new JdbcCrudRepository<>(provider, new ArenaScheduleJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS arena_schedule");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

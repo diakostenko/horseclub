@@ -6,15 +6,14 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.common.RidingLevel;
 import ru.sfedu.horseclub.model.common.TrainingDiscipline;
 import ru.sfedu.horseclub.model.people.Client;
 import ru.sfedu.horseclub.model.people.ClientStatus;
 import ru.sfedu.horseclub.model.people.Person;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 
 import static org.junit.Assert.assertEquals;
@@ -26,14 +25,14 @@ public class ClientJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:client_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "person", 2L);
         repo = new JdbcCrudRepository<>(provider, new ClientJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS client");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

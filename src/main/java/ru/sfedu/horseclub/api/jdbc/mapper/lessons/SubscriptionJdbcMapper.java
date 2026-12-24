@@ -30,6 +30,13 @@ public class SubscriptionJdbcMapper implements IJdbcEntityMapper<Subscription> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("client_id", "client");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Subscription subscription) throws SQLException {
         JdbcMapperSupport.setDate(ps, 1, subscription.getPurchasedOn());
         JdbcMapperSupport.setDate(ps, 2, subscription.getValidFrom());

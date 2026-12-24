@@ -6,6 +6,7 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.horses.HorseSex;
@@ -13,9 +14,7 @@ import ru.sfedu.horseclub.model.horses.HorseTrainingLevel;
 import ru.sfedu.horseclub.model.horses.HorseWorkStatus;
 import ru.sfedu.horseclub.model.horses.Stall;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 
 import static org.junit.Assert.assertEquals;
@@ -27,13 +26,13 @@ public class HorseJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:horse_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "stall", 7L);
         repo = new JdbcCrudRepository<>(provider, new HorseJdbcMapper());
     }
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS horse");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

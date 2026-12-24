@@ -29,6 +29,13 @@ public class EmployeeMealJdbcMapper implements IJdbcEntityMapper<EmployeeMeal> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("employee_id", "employee");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, EmployeeMeal meal) throws SQLException {
         JdbcMapperSupport.setDate(ps, 1, meal.getMealDate());
         JdbcMapperSupport.setTime(ps, 2, meal.getMealTime());

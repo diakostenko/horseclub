@@ -33,6 +33,13 @@ public class HorseJdbcMapper implements IJdbcEntityMapper<Horse> {
         return m;
     }
 
+    @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("current_stall_id", "stall");
+        return keys;
+    }
+
     public void bind(PreparedStatement ps, Horse h) throws SQLException {
         ps.setString(1, h.getRegisteredName());
         setDate(ps, 2, h.getBirthDate());

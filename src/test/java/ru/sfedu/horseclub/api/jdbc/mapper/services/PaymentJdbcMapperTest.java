@@ -6,6 +6,7 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.lessons.Booking;
 import ru.sfedu.horseclub.model.lessons.Subscription;
 import ru.sfedu.horseclub.model.services.CompetitionRegistration;
@@ -15,9 +16,7 @@ import ru.sfedu.horseclub.model.services.PaymentStatus;
 import ru.sfedu.horseclub.model.services.Rental;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
 
 import static org.junit.Assert.assertEquals;
@@ -29,14 +28,17 @@ public class PaymentJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:payment_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "booking", 2L);
+        JdbcTestSchema.insertRow(provider, "subscription", 3L);
+        JdbcTestSchema.insertRow(provider, "rental", 4L);
+        JdbcTestSchema.insertRow(provider, "competition_registration", 5L);
         repo = new JdbcCrudRepository<>(provider, new PaymentJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS payment");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

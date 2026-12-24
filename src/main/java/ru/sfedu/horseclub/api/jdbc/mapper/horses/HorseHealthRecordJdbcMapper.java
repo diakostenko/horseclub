@@ -30,6 +30,13 @@ public class HorseHealthRecordJdbcMapper implements IJdbcEntityMapper<HorseHealt
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("horse_id", "horse");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, HorseHealthRecord record) throws SQLException {
         JdbcMapperSupport.setDate(ps, 1, record.getRecordedOn());
         JdbcMapperSupport.setEnum(ps, 2, record.getEventType());

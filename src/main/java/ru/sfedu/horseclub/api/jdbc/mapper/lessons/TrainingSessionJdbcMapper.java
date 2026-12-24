@@ -34,6 +34,15 @@ public class TrainingSessionJdbcMapper implements IJdbcEntityMapper<TrainingSess
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("instructor_id", "instructor");
+        keys.put("arena_id", "arena");
+        keys.put("training_type_id", "training_type");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, TrainingSession session) throws SQLException {
         JdbcMapperSupport.setTimestamp(ps, 1, session.getStartAt());
         JdbcMapperSupport.setTimestamp(ps, 2, session.getEndAt());

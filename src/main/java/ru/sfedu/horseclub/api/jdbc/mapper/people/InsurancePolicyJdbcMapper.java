@@ -31,6 +31,13 @@ public class InsurancePolicyJdbcMapper implements IJdbcEntityMapper<InsurancePol
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("insured_instructor_id", "instructor");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, InsurancePolicy policy) throws SQLException {
         ps.setString(1, policy.getPolicyNumber());
         ps.setString(2, policy.getProviderName());

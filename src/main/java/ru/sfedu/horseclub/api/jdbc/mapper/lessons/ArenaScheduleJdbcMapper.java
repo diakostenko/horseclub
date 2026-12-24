@@ -30,6 +30,13 @@ public class ArenaScheduleJdbcMapper implements IJdbcEntityMapper<ArenaSchedule>
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("arena_id", "arena");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, ArenaSchedule schedule) throws SQLException {
         JdbcMapperSupport.setEnum(ps, 1, schedule.getDayOfWeek());
         JdbcMapperSupport.setTime(ps, 2, schedule.getStartTime());

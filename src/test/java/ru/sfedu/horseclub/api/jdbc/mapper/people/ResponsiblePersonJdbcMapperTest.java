@@ -6,13 +6,12 @@ import org.junit.Test;
 import ru.sfedu.horseclub.api.jdbc.DbConnectionProvider;
 import ru.sfedu.horseclub.api.jdbc.DbPlatform;
 import ru.sfedu.horseclub.api.jdbc.JdbcCrudRepository;
+import ru.sfedu.horseclub.api.jdbc.JdbcTestSchema;
 import ru.sfedu.horseclub.model.people.Client;
 import ru.sfedu.horseclub.model.people.Person;
 import ru.sfedu.horseclub.model.people.ResponsiblePerson;
 
-import java.sql.Connection;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
 
 import static org.junit.Assert.assertEquals;
@@ -24,14 +23,15 @@ public class ResponsiblePersonJdbcMapperTest {
     @Before
     public void setUp() {
         provider = new DbConnectionProvider(DbPlatform.HSQLDB, "jdbc:hsqldb:mem:responsible_person_test", "SA", "");
+        JdbcTestSchema.createTables(provider);
+        JdbcTestSchema.insertRow(provider, "person", 2L);
+        JdbcTestSchema.insertRow(provider, "client", 3L);
         repo = new JdbcCrudRepository<>(provider, new ResponsiblePersonJdbcMapper());
     }
 
     @After
     public void tearDown() throws SQLException {
-        try (Connection c = provider.getConnection(); Statement st = c.createStatement()) {
-            st.execute("DROP TABLE IF EXISTS responsible_person");
-        }
+        JdbcTestSchema.dropTables(provider);
         repo.close();
     }
 

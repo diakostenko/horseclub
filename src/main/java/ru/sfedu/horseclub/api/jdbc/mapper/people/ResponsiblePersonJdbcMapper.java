@@ -29,6 +29,14 @@ public class ResponsiblePersonJdbcMapper implements IJdbcEntityMapper<Responsibl
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("person_id", "person");
+        keys.put("client_id", "client");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, ResponsiblePerson responsible) throws SQLException {
         ps.setString(1, responsible.getRelationshipToClient());
         JdbcMapperSupport.setBoolean(ps, 2, responsible.isAuthorizedPickup());

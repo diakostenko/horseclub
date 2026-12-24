@@ -38,6 +38,16 @@ public class PaymentJdbcMapper implements IJdbcEntityMapper<Payment> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("booking_id", "booking");
+        keys.put("subscription_id", "subscription");
+        keys.put("rental_id", "rental");
+        keys.put("competition_registration_id", "competition_registration");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Payment payment) throws SQLException {
         if (payment.getAmount() == null) ps.setNull(1, Types.DECIMAL);
         else ps.setBigDecimal(1, payment.getAmount());

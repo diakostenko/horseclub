@@ -28,6 +28,13 @@ public class InstructorJdbcMapper implements IJdbcEntityMapper<Instructor> {
     }
 
     @Override
+    public Map<String, String> getForeignKeys() {
+        Map<String, String> keys = new LinkedHashMap<>();
+        keys.put("person_id", "person");
+        return keys;
+    }
+
+    @Override
     public void bind(PreparedStatement ps, Instructor instructor) throws SQLException {
         ps.setString(1, instructor.getQualification());
         JdbcMapperSupport.setStringList(ps, 2, instructor.getSpecialties());
