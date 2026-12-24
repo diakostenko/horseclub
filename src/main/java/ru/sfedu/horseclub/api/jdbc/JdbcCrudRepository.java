@@ -44,6 +44,25 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
             log.error("createTableIfNotExists[2]: {}", e.getMessage());
             throw new RepositoryException("Cannot create table " + mapper.getTableName(), e);
         }
+        mapper.getLinks().forEach(this::createLinkTableIfNotExists);
+    }
+
+    private void createLinkTableIfNotExists(JdbcLink<T> link) {
+        String sql = "CREATE TABLE IF NOT EXISTS " + link.getTable() + " ("
+                + link.getOwnerColumn() + " BIGINT NOT NULL, "
+                + link.getTargetColumn() + " BIGINT NOT NULL, "
+                + "PRIMARY KEY (" + link.getOwnerColumn() + ", " + link.getTargetColumn() + "), "
+                + "FOREIGN KEY (" + link.getOwnerColumn() + ") REFERENCES " + mapper.getTableName()
+                + " (" + IJdbcEntityMapper.ID_COLUMN + ") ON DELETE CASCADE, "
+                + "FOREIGN KEY (" + link.getTargetColumn() + ") REFERENCES " + link.getTargetTable()
+                + " (" + IJdbcEntityMapper.ID_COLUMN + "))";
+        log.debug("createLinkTableIfNotExists[14]: {}", sql);
+        try (Statement st = connection.createStatement()) {
+            st.execute(sql);
+        } catch (SQLException e) {
+            log.error("createLinkTableIfNotExists[15]: {}", e.getMessage());
+            throw new RepositoryException("Cannot create table " + link.getTable(), e);
+        }
     }
 
     @Override
@@ -54,10 +73,16 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
         String sql = "INSERT INTO " + mapper.getTableName() + " ("
                 + String.join(", ", names) + ", " + IJdbcEntityMapper.ID_COLUMN + ") VALUES ("
                 + String.join(", ", Collections.nCopies(names.size() + 1, "?")) + ")";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            mapper.bind(ps, entity);
-            ps.setLong(names.size() + 1, entity.getId());
-            ps.executeUpdate();
+        try {
+            inTransaction(() -> {
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    mapper.bind(ps, entity);
+                    ps.setLong(names.size() + 1, entity.getId());
+                    ps.executeUpdate();
+                }
+                insertLinks(entity);
+                return true;
+            });
             log.info("create[3]: {} id={}", mapper.getTableName(), entity.getId());
         } catch (SQLException e) {
             log.error("create[4]: {}", e.getMessage());
@@ -72,7 +97,12 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
         try (PreparedStatement ps = connection.prepareStatement(sql)) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(mapper.map(rs)) : Optional.empty();
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                T entity = mapper.map(rs);
+                loadLinks(entity);
+                return Optional.of(entity);
             }
         } catch (SQLException e) {
             log.error("readById[5]: {}", e.getMessage());
@@ -87,6 +117,9 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
             List<T> result = new ArrayList<>();
             while (rs.next()) {
                 result.add(mapper.map(rs));
+            }
+            for (T entity : result) {
+                loadLinks(entity);
             }
             log.debug("readAll[6]: {} rows={}", mapper.getTableName(), result.size());
             return result;
@@ -104,10 +137,19 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
         String set = names.stream().map(n -> n + " = ?").collect(Collectors.joining(", "));
         String sql = "UPDATE " + mapper.getTableName() + " SET " + set
                 + " WHERE " + IJdbcEntityMapper.ID_COLUMN + " = ?";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
-            mapper.bind(ps, entity);
-            ps.setLong(names.size() + 1, entity.getId());
-            boolean updated = ps.executeUpdate() == 1;
+        try {
+            boolean updated = inTransaction(() -> {
+                try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                    mapper.bind(ps, entity);
+                    ps.setLong(names.size() + 1, entity.getId());
+                    if (ps.executeUpdate() != 1) {
+                        return false;
+                    }
+                }
+                deleteLinks(entity.getId());
+                insertLinks(entity);
+                return true;
+            });
             log.info("update[8]: {} id={} updated={}", mapper.getTableName(), entity.getId(), updated);
             return updated;
         } catch (SQLException e) {
@@ -140,6 +182,70 @@ public class JdbcCrudRepository<T extends LongIdentifiable> implements ICrudRepo
             log.error("close[13]: {}", e.getMessage());
             throw new RepositoryException("Cannot close connection", e);
         }
+    }
+
+    private void insertLinks(T entity) throws SQLException {
+        for (JdbcLink<T> link : mapper.getLinks()) {
+            List<? extends LongIdentifiable> targets = link.getTargets(entity);
+            if (targets == null) {
+                continue;
+            }
+            String sql = "INSERT INTO " + link.getTable() + " (" + link.getOwnerColumn() + ", "
+                    + link.getTargetColumn() + ") VALUES (?, ?)";
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                for (LongIdentifiable target : targets) {
+                    ps.setLong(1, entity.getId());
+                    ps.setLong(2, Objects.requireNonNull(target.getId(), "linked entity id must not be null"));
+                    ps.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private void deleteLinks(Long ownerId) throws SQLException {
+        for (JdbcLink<T> link : mapper.getLinks()) {
+            String sql = "DELETE FROM " + link.getTable() + " WHERE " + link.getOwnerColumn() + " = ?";
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                ps.setLong(1, ownerId);
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    private void loadLinks(T entity) throws SQLException {
+        for (JdbcLink<T> link : mapper.getLinks()) {
+            String sql = "SELECT " + link.getTargetColumn() + " FROM " + link.getTable()
+                    + " WHERE " + link.getOwnerColumn() + " = ? ORDER BY " + link.getTargetColumn();
+            try (PreparedStatement ps = connection.prepareStatement(sql)) {
+                ps.setLong(1, entity.getId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    List<Long> ids = new ArrayList<>();
+                    while (rs.next()) {
+                        ids.add(rs.getLong(1));
+                    }
+                    link.setTargetIds(entity, ids);
+                }
+            }
+        }
+    }
+
+    private boolean inTransaction(SqlWork work) throws SQLException {
+        connection.setAutoCommit(false);
+        try {
+            boolean result = work.run();
+            connection.commit();
+            return result;
+        } catch (SQLException | RuntimeException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlWork {
+        boolean run() throws SQLException;
     }
 
     private List<String> columnNames() {

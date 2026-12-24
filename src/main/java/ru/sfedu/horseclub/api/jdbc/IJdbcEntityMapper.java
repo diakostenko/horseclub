@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 public interface IJdbcEntityMapper<T extends LongIdentifiable> {
@@ -14,6 +15,13 @@ public interface IJdbcEntityMapper<T extends LongIdentifiable> {
 
     default Map<String, String> getForeignKeys() {
         return Collections.emptyMap();
+    }
+
+    /**
+     * @return списки связанных сущностей, хранящиеся в таблицах связей
+     */
+    default List<JdbcLink<T>> getLinks() {
+        return Collections.emptyList();
     }
 
     void bind(PreparedStatement ps, T entity) throws SQLException;

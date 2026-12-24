@@ -1,7 +1,9 @@
 package ru.sfedu.horseclub.api.jdbc.mapper.lessons;
 
 import ru.sfedu.horseclub.api.jdbc.IJdbcEntityMapper;
+import ru.sfedu.horseclub.api.jdbc.JdbcLink;
 import ru.sfedu.horseclub.api.jdbc.mapper.JdbcMapperSupport;
+import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.lessons.Arena;
 import ru.sfedu.horseclub.model.lessons.TrainingSession;
 import ru.sfedu.horseclub.model.lessons.TrainingStatus;
@@ -11,8 +13,11 @@ import ru.sfedu.horseclub.model.people.Instructor;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 public class TrainingSessionJdbcMapper implements IJdbcEntityMapper<TrainingSession> {
     @Override
@@ -40,6 +45,21 @@ public class TrainingSessionJdbcMapper implements IJdbcEntityMapper<TrainingSess
         keys.put("arena_id", "arena");
         keys.put("training_type_id", "training_type");
         return keys;
+    }
+
+    @Override
+    public List<JdbcLink<TrainingSession>> getLinks() {
+        return Collections.singletonList(new JdbcLink<>(
+                "training_session_horse", "training_session_id", "horse_id", "horse",
+                TrainingSession::getParticipatingHorses,
+                (session, ids) -> session.setParticipatingHorses(
+                        ids.stream().map(this::horse).collect(Collectors.toList()))));
+    }
+
+    private Horse horse(Long id) {
+        Horse horse = new Horse();
+        horse.setId(id);
+        return horse;
     }
 
     @Override
