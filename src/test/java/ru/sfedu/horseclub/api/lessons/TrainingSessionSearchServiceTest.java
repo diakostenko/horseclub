@@ -3,6 +3,7 @@ package ru.sfedu.horseclub.api.lessons;
 import org.junit.Before;
 import org.junit.Test;
 import ru.sfedu.horseclub.api.ICrudRepository;
+import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.lessons.Booking;
@@ -104,6 +105,22 @@ public class TrainingSessionSearchServiceTest {
         assertThrows(NullPointerException.class, () -> service.search(null));
     }
 
+    @Test
+    public void testSearchPropagatesSessionRepositoryFailure() {
+        sessions.failReadAll = true;
+
+        assertThrows(RepositoryException.class,
+                () -> service.search(criteria(null, null, null, null)));
+    }
+
+    @Test
+    public void testSearchPropagatesBookingRepositoryFailure() {
+        bookings.failReadAll = true;
+
+        assertThrows(RepositoryException.class,
+                () -> service.search(criteria(null, null, null, 30L)));
+    }
+
     private List<TrainingSession> search(TrainingSessionSearchCriteria criteria) {
         return service.search(criteria);
     }
@@ -153,6 +170,7 @@ public class TrainingSessionSearchServiceTest {
 
     private static class TestRepository<T extends LongIdentifiable> implements ICrudRepository<T> {
         private final List<T> entities = new ArrayList<>();
+        private boolean failReadAll;
 
         @Override
         public void create(T entity) {
@@ -166,6 +184,9 @@ public class TrainingSessionSearchServiceTest {
 
         @Override
         public List<T> readAll() {
+            if (failReadAll) {
+                throw new RepositoryException("test repository failure");
+            }
             return new ArrayList<>(entities);
         }
 

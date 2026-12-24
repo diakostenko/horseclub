@@ -6,6 +6,7 @@ import java.nio.file.Paths;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 public class CliCommandParserTest {
     private final CliCommandParser parser = new CliCommandParser();
@@ -41,5 +42,26 @@ public class CliCommandParserTest {
     @Test(expected = IllegalArgumentException.class)
     public void rejectsUnsupportedProvider() {
         parser.parse(new String[]{"unknown", "Horse", "read-all"});
+    }
+
+    @Test
+    public void rejectsNullArguments() {
+        assertThrows(CliUsageException.class, () -> parser.parse(null));
+    }
+
+    @Test
+    public void rejectsEmptyEntity() {
+        assertThrows(CliUsageException.class, () -> parser.parse(new String[]{"csv", " ", "read-all"}));
+    }
+
+    @Test
+    public void rejectsUnsupportedOperation() {
+        assertThrows(CliUsageException.class, () -> parser.parse(new String[]{"csv", "Horse", "unknown"}));
+    }
+
+    @Test
+    public void rejectsInvalidJsonFilePath() {
+        assertThrows(CliUsageException.class,
+                () -> parser.parse(new String[]{"csv", "Horse", "create", String.valueOf((char) 0)}));
     }
 }

@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class HistoryRepositoryMongoTest extends TestBase {
@@ -97,6 +98,26 @@ public class HistoryRepositoryMongoTest extends TestBase {
     public void testSaveDatabaseUnavailable() {
         new HistoryRepositoryMongo("mongodb://localhost:1/?serverSelectionTimeoutMS=500", db, collection)
                 .save(history("saveHorse"));
+    }
+
+    @Test
+    public void testReadOperationsFailWhenDatabaseUnavailable() {
+        try (IHistoryRepository unavailable = unavailableRepository()) {
+            assertThrows(RepositoryException.class, () -> unavailable.getById(UUID.randomUUID()));
+            assertThrows(RepositoryException.class, unavailable::getAll);
+            assertThrows(RepositoryException.class, () -> unavailable.getByClassName(beanClass()));
+            assertThrows(RepositoryException.class, () -> unavailable.getByMethodName("saveHorse"));
+        }
+    }
+
+    @Test
+    public void testUpdateAndDeleteOperationsFailWhenDatabaseUnavailable() {
+        HistoryContent content = history("saveHorse");
+        try (IHistoryRepository unavailable = unavailableRepository()) {
+            assertThrows(RepositoryException.class, () -> unavailable.update(content));
+            assertThrows(RepositoryException.class, () -> unavailable.deleteById(content.getId()));
+            assertThrows(RepositoryException.class, () -> unavailable.delete(content));
+        }
     }
 
     @Test
@@ -242,5 +263,10 @@ public class HistoryRepositoryMongoTest extends TestBase {
     public void testCloseAlreadyClosedRepository() throws Exception {
         repo.close();
         repo.close();
+    }
+
+    private IHistoryRepository unavailableRepository() {
+        return new HistoryRepositoryMongo(
+                "mongodb://localhost:1/?serverSelectionTimeoutMS=500", db, collection);
     }
 }

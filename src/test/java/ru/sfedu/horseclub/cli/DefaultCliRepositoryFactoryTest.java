@@ -9,6 +9,7 @@ import org.junit.rules.TemporaryFolder;
 import ru.sfedu.horseclub.Constants;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.api.IHistoryRepository;
+import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.history.HistoryContent;
 import ru.sfedu.horseclub.model.history.HistoryStatus;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import java.util.function.Function;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class DefaultCliRepositoryFactoryTest {
@@ -57,6 +59,33 @@ public class DefaultCliRepositoryFactoryTest {
             repository.create(horse);
             assertEquals("JDBC Comet", repository.readById(99L).orElseThrow().getRegisteredName());
         }
+    }
+
+    @Test
+    public void constructorRejectsNullConfiguration() {
+        assertThrows(NullPointerException.class, () -> new DefaultCliRepositoryFactory(null));
+    }
+
+    @Test
+    public void createRejectsNullProvider() {
+        DefaultCliRepositoryFactory factory = new DefaultCliRepositoryFactory(configuration("unused"));
+
+        assertThrows(NullPointerException.class, () -> factory.create(null, Horse.class));
+    }
+
+    @Test
+    public void createRejectsNullEntityType() {
+        DefaultCliRepositoryFactory factory = new DefaultCliRepositoryFactory(configuration("unused"));
+
+        assertThrows(NullPointerException.class, () -> factory.create(CliProvider.CSV, null));
+    }
+
+    @Test
+    public void createRejectsJdbcEntityWithoutMapper() {
+        DefaultCliRepositoryFactory factory = new DefaultCliRepositoryFactory(configuration("unused"));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                factory.create(CliProvider.JDBC, UnmappedEntity.class));
     }
 
     @Test
@@ -122,5 +151,12 @@ public class DefaultCliRepositoryFactoryTest {
         entries.put(Constants.MONGO_DB_NAME, "horseclub");
         entries.put(Constants.MONGO_HISTORY_COLLECTION, collection);
         return entries::get;
+    }
+
+    private static class UnmappedEntity implements LongIdentifiable {
+        @Override
+        public Long getId() {
+            return 1L;
+        }
     }
 }

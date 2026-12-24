@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -91,6 +92,24 @@ public class CliCommandExecutorTest {
             assertEquals("readAll", content.getMethodName());
             assertNotNull(content.getObject().get("error"));
         }
+    }
+
+    @Test
+    public void recordsInvalidJsonAsFault() throws IOException {
+        TestRepositoryFactory repositories = new TestRepositoryFactory(new TestRepository());
+        Path jsonFile = temporaryFolder.getRoot().toPath().resolve("invalid-horse.json");
+        Files.writeString(jsonFile, "{ invalid json");
+        CliCommandExecutor executor = new CliCommandExecutor(repositories);
+
+        assertThrows(IOException.class,
+                () -> executor.execute(new String[]{"csv", "Horse", "create", jsonFile.toString()}));
+
+        assertEquals(1, repositories.history.contents.size());
+        HistoryContent content = repositories.history.contents.get(0);
+        assertEquals(HistoryStatus.FAULT, content.getStatus());
+        assertEquals("Horse", content.getClassName());
+        assertEquals("create", content.getMethodName());
+        assertNotNull(content.getObject().get("error"));
     }
 
     private static class TestRepositoryFactory implements CliRepositoryFactory {
