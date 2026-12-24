@@ -6,7 +6,10 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.sfedu.horseclub.api.ICrudRepository;
+import ru.sfedu.horseclub.api.IHistoryRepository;
 import ru.sfedu.horseclub.model.LongIdentifiable;
+import ru.sfedu.horseclub.model.history.HistoryContent;
+import ru.sfedu.horseclub.model.history.HistoryStatus;
 import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.horses.HorseFeedingPlan;
 import ru.sfedu.horseclub.model.horses.HorseHealthRecord;
@@ -30,9 +33,12 @@ import ru.sfedu.horseclub.model.services.Payment;
 import ru.sfedu.horseclub.model.services.PriceItem;
 import ru.sfedu.horseclub.model.services.Rental;
 import ru.sfedu.horseclub.model.tack.Equipment;
+import ru.sfedu.horseclub.utils.HistoryFactory;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -58,46 +64,71 @@ public class CliCommandExecutor {
     }
 
     /**
-     * Executes a single CRUD command and closes its repository.
+     * Executes one CRUD command, records its outcome in MongoDB, and closes the repositories.
      *
      * @param arguments CLI arguments in provider/entity/operation order
      * @throws IOException when JSON input cannot be read or a result cannot be serialized
      */
     public void execute(String[] arguments) throws IOException {
-        CliCommand command = parser.parse(arguments);
-        EntityCommand handler = entities.get(normalize(command.getEntity()));
-        if (handler == null) {
-            throw new IllegalArgumentException("Unsupported entity: " + command.getEntity());
+        OperationContext context = new OperationContext(arguments);
+        CliCommand command = null;
+        try {
+            command = parser.parse(arguments);
+            context.setCommand(command);
+            EntityCommand handler = entities.get(normalize(command.getEntity()));
+            if (handler == null) {
+                context.setClassName(command.getEntity());
+                throw new IllegalArgumentException("Unsupported entity: " + command.getEntity());
+            }
+            handler.execute(command, context);
+        } catch (IOException | RuntimeException e) {
+            recordHistory(context, HistoryStatus.FAULT, e);
+            throw e;
         }
-        handler.execute(command);
+        recordHistory(context, HistoryStatus.SUCCESS, null);
     }
 
     private <T extends LongIdentifiable> void register(Class<T> entityType) {
-        entities.put(normalize(entityType.getSimpleName()), command -> executeTyped(command, entityType));
+        entities.put(normalize(entityType.getSimpleName()),
+                (command, context) -> executeTyped(command, entityType, context));
     }
 
-    private <T extends LongIdentifiable> void executeTyped(CliCommand command, Class<T> entityType)
-            throws IOException {
+    private <T extends LongIdentifiable> void executeTyped(
+            CliCommand command, Class<T> entityType, OperationContext context) throws IOException {
+        context.setClassName(entityType.getSimpleName());
         try (ICrudRepository<T> repository = repositories.create(command.getProvider(), entityType)) {
             switch (command.getOperation()) {
                 case CREATE:
                     T created = readEntity(command, entityType);
+                    context.setEntityState(created);
                     repository.create(created);
+                    context.setResult(Boolean.TRUE);
                     logResult(command, created);
                     return;
                 case READ_BY_ID:
                     Optional<T> found = repository.readById(command.getId());
+                    context.setEntityState(found.orElse(null));
+                    context.setResult(found.isPresent());
                     logResult(command, found.orElse(null));
                     return;
                 case READ_ALL:
-                    logResult(command, repository.readAll());
+                    java.util.List<T> all = repository.readAll();
+                    context.setEntityState(all);
+                    context.setResult(all.size());
+                    logResult(command, all);
                     return;
                 case UPDATE:
                     T updated = readEntity(command, entityType);
-                    logResult(command, repository.update(updated));
+                    context.setEntityState(updated);
+                    boolean wasUpdated = repository.update(updated);
+                    context.setResult(wasUpdated);
+                    logResult(command, wasUpdated);
                     return;
                 case DELETE_BY_ID:
-                    logResult(command, repository.deleteById(command.getId()));
+                    context.setEntityState(repository.readById(command.getId()).orElse(null));
+                    boolean wasDeleted = repository.deleteById(command.getId());
+                    context.setResult(wasDeleted);
+                    logResult(command, wasDeleted);
                     return;
                 default:
                     throw new IllegalArgumentException("Unsupported operation: " + command.getOperation());
@@ -117,6 +148,69 @@ public class CliCommandExecutor {
         log.info("execute[0]: provider={} entity={} operation={} result={}",
                 command.getProvider(), command.getEntity(), command.getOperation(),
                 jsonMapper.writeValueAsString(result));
+    }
+
+    private void recordHistory(OperationContext context, HistoryStatus status, Exception operationFailure) {
+        try {
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            CliCommand command = context.getCommand();
+            if (command == null) {
+                snapshot.put("arguments", context.getRawArguments());
+            } else {
+                snapshot.put("provider", command.getProvider().name());
+                snapshot.put("entity", command.getEntity());
+                snapshot.put("operation", command.getOperation().name());
+                snapshot.put("id", command.getId());
+                snapshot.put("jsonFile", command.getJsonFile() == null
+                        ? null : command.getJsonFile().toString());
+            }
+            if (context.getEntityState() != null) {
+                snapshot.put("entityState", toHistoryValue(context.getEntityState()));
+            }
+            snapshot.put("result", context.getResult());
+            if (operationFailure != null) {
+                Map<String, String> error = new LinkedHashMap<>();
+                error.put("type", operationFailure.getClass().getName());
+                error.put("message", operationFailure.getMessage());
+                snapshot.put("error", error);
+            }
+
+            String methodName = command == null ? "execute" : methodName(command.getOperation());
+            HistoryContent content = HistoryFactory.create(snapshot, methodName, status);
+            content.setClassName(context.getClassName() == null ? "CLI" : context.getClassName());
+            try (IHistoryRepository history = repositories.createHistoryRepository()) {
+                history.save(content);
+            }
+            log.debug("recordHistory[1]: entity={} method={} status={}",
+                    content.getClassName(), content.getMethodName(), content.getStatus());
+        } catch (RuntimeException historyFailure) {
+            log.error("recordHistory[2]: cannot save CLI history", historyFailure);
+            if (operationFailure == null) {
+                throw historyFailure;
+            }
+            operationFailure.addSuppressed(historyFailure);
+        }
+    }
+
+    private Object toHistoryValue(Object value) {
+        return jsonMapper.convertValue(jsonMapper.valueToTree(value), Object.class);
+    }
+
+    private String methodName(CliOperation operation) {
+        switch (operation) {
+            case CREATE:
+                return "create";
+            case READ_BY_ID:
+                return "readById";
+            case READ_ALL:
+                return "readAll";
+            case UPDATE:
+                return "update";
+            case DELETE_BY_ID:
+                return "deleteById";
+            default:
+                throw new IllegalArgumentException("Unsupported operation: " + operation);
+        }
     }
 
     private void registerEntities() {
@@ -157,6 +251,54 @@ public class CliCommandExecutor {
 
     @FunctionalInterface
     private interface EntityCommand {
-        void execute(CliCommand command) throws IOException;
+        void execute(CliCommand command, OperationContext context) throws IOException;
+    }
+
+    private static class OperationContext {
+        private final String rawArguments;
+        private CliCommand command;
+        private String className;
+        private Object entityState;
+        private Object result;
+
+        private OperationContext(String[] arguments) {
+            rawArguments = Arrays.toString(arguments);
+        }
+
+        private CliCommand getCommand() {
+            return command;
+        }
+
+        private void setCommand(CliCommand command) {
+            this.command = command;
+        }
+
+        private String getClassName() {
+            return className;
+        }
+
+        private void setClassName(String className) {
+            this.className = className;
+        }
+
+        private Object getEntityState() {
+            return entityState;
+        }
+
+        private void setEntityState(Object entityState) {
+            this.entityState = entityState;
+        }
+
+        private Object getResult() {
+            return result;
+        }
+
+        private void setResult(Object result) {
+            this.result = result;
+        }
+
+        private String getRawArguments() {
+            return rawArguments;
+        }
     }
 }

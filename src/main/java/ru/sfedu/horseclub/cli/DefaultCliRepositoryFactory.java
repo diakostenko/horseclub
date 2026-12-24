@@ -4,6 +4,8 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.sfedu.horseclub.Constants;
 import ru.sfedu.horseclub.api.ICrudRepository;
+import ru.sfedu.horseclub.api.HistoryRepositoryMongo;
+import ru.sfedu.horseclub.api.IHistoryRepository;
 import ru.sfedu.horseclub.api.MongoCrudRepository;
 import ru.sfedu.horseclub.api.file.CsvCrudRepository;
 import ru.sfedu.horseclub.api.file.XmlCrudRepository;
@@ -110,6 +112,14 @@ public class DefaultCliRepositoryFactory implements CliRepositoryFactory {
             default:
                 throw new IllegalArgumentException("Unsupported provider: " + provider);
         }
+    }
+
+    @Override
+    public IHistoryRepository createHistoryRepository() {
+        return new HistoryRepositoryMongo(
+                configuration.apply(Constants.MONGO_URI),
+                configuration.apply(Constants.MONGO_DB_NAME),
+                configuration.apply(Constants.MONGO_HISTORY_COLLECTION));
     }
 
     private <T extends LongIdentifiable> ICrudRepository<T> createCsv(Class<T> entityType) {

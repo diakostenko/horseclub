@@ -4,8 +4,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import ru.sfedu.horseclub.api.ICrudRepository;
+import ru.sfedu.horseclub.api.IHistoryRepository;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.horses.Horse;
+import ru.sfedu.horseclub.model.history.HistoryContent;
+import ru.sfedu.horseclub.model.history.HistoryStatus;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,9 +16,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 public class CliCommandExecutorTest {
     @Rule
@@ -24,7 +31,8 @@ public class CliCommandExecutorTest {
     @Test
     public void executesCrudOperationsAndClosesRepository() throws IOException {
         TestRepository repository = new TestRepository();
-        CliCommandExecutor executor = new CliCommandExecutor(new TestRepositoryFactory(repository));
+        TestRepositoryFactory repositories = new TestRepositoryFactory(repository);
+        CliCommandExecutor executor = new CliCommandExecutor(repositories);
         Path jsonFile = temporaryFolder.getRoot().toPath().resolve("horse.json");
 
         Files.writeString(jsonFile, "{\"id\":7,\"registeredName\":\"Comet\"}");
@@ -43,16 +51,51 @@ public class CliCommandExecutorTest {
         executor.execute(new String[]{"csv", "Horse", "delete-by-id", "7"});
         assertTrue(repository.readAll().isEmpty());
         assertEquals(5, repository.closeCount);
+        assertEquals(5, repositories.history.contents.size());
+        assertTrue(repositories.history.contents.stream()
+                .allMatch(content -> content.getStatus() == HistoryStatus.SUCCESS));
+        HistoryContent delete = repositories.history.contents.get(4);
+        assertEquals("Horse", delete.getClassName());
+        assertEquals("deleteById", delete.getMethodName());
+        assertEquals("Comet II", ((java.util.Map<?, ?>) delete.getObject().get("entityState")).get("registeredName"));
     }
 
-    @Test(expected = IllegalArgumentException.class)
-    public void rejectsUnknownEntity() throws IOException {
-        new CliCommandExecutor(new TestRepositoryFactory(new TestRepository()))
-                .execute(new String[]{"csv", "Unknown", "read-all"});
+    @Test
+    public void recordsUnknownEntityAsFault() throws IOException {
+        TestRepositoryFactory repositories = new TestRepositoryFactory(new TestRepository());
+        try {
+            new CliCommandExecutor(repositories).execute(new String[]{"csv", "Unknown", "read-all"});
+            fail("Expected unsupported entity to fail");
+        } catch (IllegalArgumentException expected) {
+            assertEquals(1, repositories.history.contents.size());
+            HistoryContent content = repositories.history.contents.get(0);
+            assertEquals(HistoryStatus.FAULT, content.getStatus());
+            assertEquals("Unknown", content.getClassName());
+            assertNotNull(content.getObject().get("error"));
+        }
+    }
+
+    @Test
+    public void recordsRepositoryFailureAsFault() throws IOException {
+        TestRepository repository = new TestRepository();
+        repository.failReadAll = true;
+        TestRepositoryFactory repositories = new TestRepositoryFactory(repository);
+        try {
+            new CliCommandExecutor(repositories).execute(new String[]{"csv", "Horse", "read-all"});
+            fail("Expected repository operation to fail");
+        } catch (IllegalStateException expected) {
+            assertEquals(1, repositories.history.contents.size());
+            HistoryContent content = repositories.history.contents.get(0);
+            assertEquals(HistoryStatus.FAULT, content.getStatus());
+            assertEquals("Horse", content.getClassName());
+            assertEquals("readAll", content.getMethodName());
+            assertNotNull(content.getObject().get("error"));
+        }
     }
 
     private static class TestRepositoryFactory implements CliRepositoryFactory {
         private final TestRepository repository;
+        private final TestHistoryRepository history = new TestHistoryRepository();
 
         private TestRepositoryFactory(TestRepository repository) {
             this.repository = repository;
@@ -63,11 +106,17 @@ public class CliCommandExecutorTest {
         public <T extends LongIdentifiable> ICrudRepository<T> create(CliProvider provider, Class<T> entityType) {
             return (ICrudRepository<T>) repository;
         }
+
+        @Override
+        public IHistoryRepository createHistoryRepository() {
+            return history;
+        }
     }
 
     private static class TestRepository implements ICrudRepository<LongIdentifiable> {
         private final List<LongIdentifiable> entities = new ArrayList<>();
         private int closeCount;
+        private boolean failReadAll;
 
         @Override
         public void create(LongIdentifiable entity) {
@@ -81,6 +130,9 @@ public class CliCommandExecutorTest {
 
         @Override
         public List<LongIdentifiable> readAll() {
+            if (failReadAll) {
+                throw new IllegalStateException("test repository failure");
+            }
             return new ArrayList<>(entities);
         }
 
@@ -103,6 +155,62 @@ public class CliCommandExecutorTest {
         @Override
         public void close() {
             closeCount++;
+        }
+    }
+
+    private static class TestHistoryRepository implements IHistoryRepository {
+        private final List<HistoryContent> contents = new ArrayList<>();
+
+        @Override
+        public void save(HistoryContent content) {
+            contents.add(content);
+        }
+
+        @Override
+        public Optional<HistoryContent> getById(UUID id) {
+            return contents.stream().filter(content -> content.getId().equals(id)).findFirst();
+        }
+
+        @Override
+        public List<HistoryContent> getAll() {
+            return new ArrayList<>(contents);
+        }
+
+        @Override
+        public List<HistoryContent> getByClassName(String className) {
+            return contents.stream().filter(content -> content.getClassName().equals(className))
+                    .collect(Collectors.toList());
+        }
+
+        @Override
+        public List<HistoryContent> getByMethodName(String methodName) {
+            return contents.stream().filter(content -> content.getMethodName().equals(methodName))
+                    .collect(Collectors.toList());
+        }
+
+        @Override
+        public boolean update(HistoryContent content) {
+            for (int i = 0; i < contents.size(); i++) {
+                if (contents.get(i).getId().equals(content.getId())) {
+                    contents.set(i, content);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean deleteById(UUID id) {
+            return contents.removeIf(content -> content.getId().equals(id));
+        }
+
+        @Override
+        public boolean delete(HistoryContent content) {
+            return deleteById(content.getId());
+        }
+
+        @Override
+        public void close() {
         }
     }
 }

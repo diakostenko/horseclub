@@ -15,4 +15,7 @@ public interface IHistoryRepository extends AutoCloseable {
     boolean update(HistoryContent content);
     boolean deleteById(UUID id);
     boolean delete(HistoryContent content);
+
+    @Override
+    void close();
 }
