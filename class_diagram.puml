@@ -6,6 +6,10 @@ left to right direction
 scale 0.5
 title ru.sfedu.horseclub
 
+interface LongIdentifiable {
+  +getId(): Long
+}
+
 package "common" {
   enum RidingLevel {
     BEGINNER
@@ -93,14 +97,6 @@ package "people" {
   }
 
   enum EmploymentStatus {
-    ACTIVE
-    ON_LEAVE
-    ENDED
-    SUSPENDED
-    TERMINATED
-  }
-
-  enum EmployeeStatus {
     ACTIVE
     ON_LEAVE
     ENDED
@@ -496,5 +492,29 @@ Rental "0..*" --> "0..1" Equipment : equipment
 CompetitionRegistration "0..*" --> "1" Competition : competition
 CompetitionRegistration "0..*" --> "1" Client : client
 CompetitionRegistration "0..*" --> "0..1" Horse : horse
+
+LongIdentifiable <|.. Person
+LongIdentifiable <|.. Client
+LongIdentifiable <|.. Instructor
+LongIdentifiable <|.. Employee
+LongIdentifiable <|.. ResponsiblePerson
+LongIdentifiable <|.. InsurancePolicy
+LongIdentifiable <|.. EmployeeMeal
+LongIdentifiable <|.. Horse
+LongIdentifiable <|.. HorseFeedingPlan
+LongIdentifiable <|.. HorseHealthRecord
+LongIdentifiable <|.. Stall
+LongIdentifiable <|.. Equipment
+LongIdentifiable <|.. Arena
+LongIdentifiable <|.. ArenaSchedule
+LongIdentifiable <|.. TrainingType
+LongIdentifiable <|.. TrainingSession
+LongIdentifiable <|.. Booking
+LongIdentifiable <|.. Subscription
+LongIdentifiable <|.. Payment
+LongIdentifiable <|.. PriceItem
+LongIdentifiable <|.. Rental
+LongIdentifiable <|.. Competition
+LongIdentifiable <|.. CompetitionRegistration
 
 @enduml
