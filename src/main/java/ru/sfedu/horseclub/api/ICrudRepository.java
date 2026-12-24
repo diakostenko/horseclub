@@ -11,4 +11,7 @@ public interface ICrudRepository<T extends LongIdentifiable> extends AutoCloseab
     List<T> readAll();
     boolean update(T entity);
     boolean deleteById(Long id);
+
+    @Override
+    void close();
 }
