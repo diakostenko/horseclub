@@ -16,23 +16,10 @@ public class TrainingResourceAvailabilityService {
 
     private final ICrudRepository<TrainingSession> sessions;
 
-    /**
-     * Creates an availability service for the selected provider's training-session repository.
-     *
-     * @param sessions repository containing training sessions
-     */
     public TrainingResourceAvailabilityService(ICrudRepository<TrainingSession> sessions) {
         this.sessions = Objects.requireNonNull(sessions, "sessions repository must not be null");
     }
 
-    /**
-     * Checks whether an instructor has no non-cancelled session overlapping the requested interval.
-     *
-     * @param instructorId instructor identifier
-     * @param startAt inclusive start of the requested interval
-     * @param endAt exclusive end of the requested interval
-     * @return true when the instructor is available
-     */
     public boolean isInstructorAvailable(Long instructorId, LocalDateTime startAt, LocalDateTime endAt) {
         Objects.requireNonNull(instructorId, "instructorId must not be null");
         validateInterval(startAt, endAt);
@@ -42,14 +29,6 @@ public class TrainingResourceAvailabilityService {
                         && instructorId.equals(session.getInstructor().getId()));
     }
 
-    /**
-     * Checks whether a horse has no non-cancelled session overlapping the requested interval.
-     *
-     * @param horseId horse identifier
-     * @param startAt inclusive start of the requested interval
-     * @param endAt exclusive end of the requested interval
-     * @return true when the horse is available
-     */
     public boolean isHorseAvailable(Long horseId, LocalDateTime startAt, LocalDateTime endAt) {
         Objects.requireNonNull(horseId, "horseId must not be null");
         validateInterval(startAt, endAt);

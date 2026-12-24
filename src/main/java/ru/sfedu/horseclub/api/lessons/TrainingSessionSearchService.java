@@ -20,24 +20,12 @@ public class TrainingSessionSearchService {
     private final ICrudRepository<TrainingSession> sessions;
     private final ICrudRepository<Booking> bookings;
 
-    /**
-     * Creates a search service for the repositories of the selected data provider.
-     *
-     * @param sessions repository containing training sessions
-     * @param bookings repository containing client bookings
-     */
     public TrainingSessionSearchService(ICrudRepository<TrainingSession> sessions,
                                         ICrudRepository<Booking> bookings) {
         this.sessions = Objects.requireNonNull(sessions, "sessions repository must not be null");
         this.bookings = Objects.requireNonNull(bookings, "bookings repository must not be null");
     }
 
-    /**
-     * Searches training sessions by the supplied optional filters. Filters are combined with AND.
-     *
-     * @param criteria optional date and related entity IDs
-     * @return sessions matching every supplied filter
-     */
     public List<TrainingSession> search(TrainingSessionSearchCriteria criteria) {
         Objects.requireNonNull(criteria, "criteria must not be null");
 
