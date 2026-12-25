@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.exception.RepositoryException;
+import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.lessons.Booking;
 import ru.sfedu.horseclub.model.lessons.BookingStatus;
 import ru.sfedu.horseclub.model.lessons.TrainingSession;
@@ -19,11 +20,13 @@ public class TrainingSessionSearchService {
 
     private final ICrudRepository<TrainingSession> sessions;
     private final ICrudRepository<Booking> bookings;
+    private final TrainingResourceAvailabilityService availability;
 
     public TrainingSessionSearchService(ICrudRepository<TrainingSession> sessions,
                                         ICrudRepository<Booking> bookings) {
         this.sessions = Objects.requireNonNull(sessions, "sessions repository must not be null");
         this.bookings = Objects.requireNonNull(bookings, "bookings repository must not be null");
+        this.availability = new TrainingResourceAvailabilityService(sessions);
     }
 
     public List<TrainingSession> search(TrainingSessionSearchCriteria criteria) {
@@ -73,6 +76,35 @@ public class TrainingSessionSearchService {
                 .noneMatch(horse -> horse != null && criteria.getHorseId().equals(horse.getId())))) {
             return false;
         }
-        return criteria.getClientId() == null || clientTrainingIds.contains(session.getId());
+        if (criteria.getClientId() != null && !clientTrainingIds.contains(session.getId())) {
+            return false;
+        }
+        return matchesAvailability(session, criteria);
+    }
+
+    private boolean matchesAvailability(TrainingSession session, TrainingSessionSearchCriteria criteria) {
+        Boolean expectedInstructorAvailability = criteria.getInstructorAvailable();
+        if (expectedInstructorAvailability != null) {
+            Long instructorId = session.getInstructor() == null ? null : session.getInstructor().getId();
+            boolean available = instructorId != null
+                    && availability.isInstructorAvailable(instructorId, session.getStartAt(),
+                    session.getEndAt(), session.getId());
+            if (available != expectedInstructorAvailability) {
+                return false;
+            }
+        }
+
+        Boolean expectedHorseAvailability = criteria.getHorseAvailable();
+        if (expectedHorseAvailability != null) {
+            List<Horse> horses = session.getParticipatingHorses();
+            boolean available = horses != null && !horses.isEmpty()
+                    && horses.stream().allMatch(horse -> horse != null && horse.getId() != null
+                    && availability.isHorseAvailable(horse.getId(), session.getStartAt(),
+                    session.getEndAt(), session.getId()));
+            if (available != expectedHorseAvailability) {
+                return false;
+            }
+        }
+        return true;
     }
 }

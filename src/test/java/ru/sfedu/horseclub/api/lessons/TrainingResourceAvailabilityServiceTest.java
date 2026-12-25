@@ -47,6 +47,15 @@ public class TrainingResourceAvailabilityServiceTest {
     }
 
     @Test
+    public void testAvailabilityCanExcludeTheSessionBeingBooked() {
+        sessions.create(session(1L, INSTRUCTOR_ID, HORSE_ID, REQUEST_START,
+                REQUEST_END, TrainingStatus.SCHEDULED));
+
+        assertTrue(service.isInstructorAvailable(INSTRUCTOR_ID, REQUEST_START, REQUEST_END, 1L));
+        assertTrue(service.isHorseAvailable(HORSE_ID, REQUEST_START, REQUEST_END, 1L));
+    }
+
+    @Test
     public void testInstructorAvailableWhenOnlyCancelledSessionOverlaps() {
         sessions.create(session(1L, INSTRUCTOR_ID, HORSE_ID, REQUEST_START,
                 REQUEST_END, TrainingStatus.CANCELLED));

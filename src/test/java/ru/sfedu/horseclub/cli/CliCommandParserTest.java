@@ -91,6 +91,46 @@ public class CliCommandParserTest {
     }
 
     @Test
+    public void parsesAvailabilityFiltersAndExtendedWorkflows() {
+        CliCommand search = parser.parse(new String[]{
+                "jdbc", "TrainingSession", "search", "-", "-", "-", "-", "available", "busy"
+        });
+        CliCommand groupBooking = parser.parse(new String[]{
+                "csv", "Booking", "book-group", "101", "12", "25"
+        });
+        CliCommand payment = parser.parse(new String[]{
+                "csv", "Payment", "pay-training", "201", "101", "301", "cash"
+        });
+        CliCommand rental = parser.parse(new String[]{
+                "xml", "Rental", "rent-horse", "401", "12", "25",
+                "2026-06-15T10:00", "2026-06-15T11:00"
+        });
+        CliCommand registration = parser.parse(new String[]{
+                "mongo", "CompetitionRegistration", "register-competition", "501", "601", "12", "-", "Open"
+        });
+
+        assertEquals(java.util.List.of("-", "-", "-", "-", "available", "busy"), search.getArguments());
+        assertEquals(CliOperation.BOOK_GROUP, groupBooking.getOperation());
+        assertEquals(CliOperation.PAY_TRAINING, payment.getOperation());
+        assertEquals(CliOperation.RENT_HORSE, rental.getOperation());
+        assertEquals(CliOperation.REGISTER_COMPETITION, registration.getOperation());
+    }
+
+    @Test
+    public void parsesSubscriptionPurchaseAndRejectsInvalidAvailabilityFilter() {
+        CliCommand purchase = parser.parse(new String[]{
+                "jdbc", "Subscription", "buy-subscription", "1", "2", "3", "4",
+                "2026-06-15", "2026-07-15", "10", "bank_card"
+        });
+        assertEquals(CliOperation.BUY_SUBSCRIPTION, purchase.getOperation());
+
+        assertThrows(CliUsageException.class,
+                () -> parser.parse(new String[]{
+                        "csv", "TrainingSession", "search", "-", "-", "-", "-", "sometimes"
+                }));
+    }
+
+    @Test
     public void rejectsInvalidTrainingWorkflowArguments() {
         assertThrows(CliUsageException.class,
                 () -> parser.parse(new String[]{"csv", "TrainingSession", "search", "not-a-date", "-", "-", "-"}));

@@ -7,6 +7,8 @@ public class TrainingSessionSearchCriteria {
     private Long instructorId;
     private Long horseId;
     private Long clientId;
+    private Boolean instructorAvailable;
+    private Boolean horseAvailable;
 
     public LocalDate getDate() {
         return date;
@@ -38,5 +40,21 @@ public class TrainingSessionSearchCriteria {
 
     public void setClientId(Long clientId) {
         this.clientId = clientId;
+    }
+
+    public Boolean getInstructorAvailable() {
+        return instructorAvailable;
+    }
+
+    public void setInstructorAvailable(Boolean instructorAvailable) {
+        this.instructorAvailable = instructorAvailable;
+    }
+
+    public Boolean getHorseAvailable() {
+        return horseAvailable;
+    }
+
+    public void setHorseAvailable(Boolean horseAvailable) {
+        this.horseAvailable = horseAvailable;
     }
 }

@@ -1,5 +1,7 @@
 package ru.sfedu.horseclub.cli;
 
+import ru.sfedu.horseclub.model.services.PaymentMethod;
+
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.InvalidPathException;
@@ -26,6 +28,9 @@ public class CliCommandParser {
         if (operation.isTrainingWorkflow()) {
             return parseTrainingWorkflow(provider, entity, operation, arguments);
         }
+        if (operation.isServiceWorkflow()) {
+            return parseServiceWorkflow(provider, entity, operation, arguments);
+        }
         int expectedArgumentCount = operation == CliOperation.READ_ALL ? 3 : 4;
         if (arguments.length != expectedArgumentCount) {
             throw new CliUsageException(usage(operation));
@@ -48,7 +53,9 @@ public class CliCommandParser {
         switch (operation) {
             case SEARCH:
                 requireEntity(entity, "TrainingSession");
-                requireOperandCount(operation, operandCount, 4);
+                if (operandCount < 4 || operandCount > 6) {
+                    throw new CliUsageException(usage(operation));
+                }
                 if (!"-".equals(arguments[3])) {
                     try {
                         LocalDate.parse(arguments[3]);
@@ -56,10 +63,13 @@ public class CliCommandParser {
                         throw new CliUsageException("Invalid date: " + arguments[3], e);
                     }
                 }
-                for (int i = 4; i < arguments.length; i++) {
+                for (int i = 4; i < Math.min(arguments.length, 7); i++) {
                     if (!"-".equals(arguments[i])) {
                         parseId(arguments[i]);
                     }
+                }
+                for (int i = 7; i < arguments.length; i++) {
+                    parseAvailability(arguments[i]);
                 }
                 break;
             case INSTRUCTOR_AVAILABLE:
@@ -71,6 +81,7 @@ public class CliCommandParser {
                 parseDateTime(arguments[5]);
                 break;
             case BOOK:
+            case BOOK_GROUP:
                 requireEntity(entity, "Booking");
                 requireOperandCount(operation, operandCount, 3);
                 parseId(arguments[3]);
@@ -100,6 +111,60 @@ public class CliCommandParser {
         return new CliCommand(provider, entity, operation, null, null, operands);
     }
 
+    private CliCommand parseServiceWorkflow(CliProvider provider,
+                                            String entity,
+                                            CliOperation operation,
+                                            String[] arguments) {
+        int operandCount = arguments.length - 3;
+        switch (operation) {
+            case PAY_TRAINING:
+                requireEntity(entity, "Payment");
+                requireOperandCount(operation, operandCount, 4);
+                parseId(arguments[3]);
+                parseId(arguments[4]);
+                parseId(arguments[5]);
+                parsePaymentMethod(arguments[6]);
+                break;
+            case BUY_SUBSCRIPTION:
+                requireEntity(entity, "Subscription");
+                requireOperandCount(operation, operandCount, 8);
+                parseId(arguments[3]);
+                parseId(arguments[4]);
+                parseId(arguments[5]);
+                parseId(arguments[6]);
+                parseDate(arguments[7]);
+                parseDate(arguments[8]);
+                parsePositiveInteger(arguments[9], "included-sessions");
+                parsePaymentMethod(arguments[10]);
+                break;
+            case RENT_HORSE:
+            case RENT_EQUIPMENT:
+                requireEntity(entity, "Rental");
+                requireOperandCount(operation, operandCount, 5);
+                parseId(arguments[3]);
+                parseId(arguments[4]);
+                parseId(arguments[5]);
+                parseDateTime(arguments[6]);
+                parseDateTime(arguments[7]);
+                break;
+            case REGISTER_COMPETITION:
+                requireEntity(entity, "CompetitionRegistration");
+                requireOperandCount(operation, operandCount, 5);
+                parseId(arguments[3]);
+                parseId(arguments[4]);
+                parseId(arguments[5]);
+                if (!"-".equals(arguments[6])) {
+                    parseId(arguments[6]);
+                }
+                requireText(arguments[7], "category");
+                break;
+            default:
+                throw new CliUsageException("Unsupported service operation: " + operation);
+        }
+        List<String> operands = Arrays.asList(arguments).subList(3, arguments.length);
+        return new CliCommand(provider, entity, operation, null, null, operands);
+    }
+
     private void requireEntity(String actual, String expected) {
         if (!expected.equalsIgnoreCase(actual)) {
             throw new CliUsageException("Operation requires entity " + expected);
@@ -124,7 +189,8 @@ public class CliCommandParser {
         switch (operation) {
             case SEARCH:
                 return "Expected: <provider> TrainingSession search <yyyy-MM-dd|-> "
-                        + "<instructor-id|-> <horse-id|-> <client-id|->";
+                        + "<instructor-id|-> <horse-id|-> <client-id|-> "
+                        + "[<instructor-availability|-> [<horse-availability|->]]";
             case INSTRUCTOR_AVAILABLE:
             case HORSE_AVAILABLE:
                 return "Expected: <provider> TrainingSession " + operation.commandName()
@@ -135,8 +201,45 @@ public class CliCommandParser {
                 return "Expected: <provider> Booking reschedule <booking-id> <training-session-id>";
             case CANCEL:
                 return "Expected: <provider> Booking cancel <booking-id> [reason]";
+            case BOOK_GROUP:
+                return "Expected: <provider> Booking book-group <booking-id> <client-id> <training-session-id>";
             default:
                 return "Wrong number of arguments for " + operation.name();
+        }
+    }
+
+    private void parseAvailability(String value) {
+        if (!"-".equals(value) && !"available".equalsIgnoreCase(value) && !"busy".equalsIgnoreCase(value)) {
+            throw new CliUsageException("Invalid availability filter: " + value
+                    + " (expected available, busy or -)");
+        }
+    }
+
+    private PaymentMethod parsePaymentMethod(String value) {
+        try {
+            return PaymentMethod.valueOf(requireText(value, "payment-method").toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new CliUsageException("Invalid payment method: " + value, e);
+        }
+    }
+
+    private LocalDate parseDate(String value) {
+        try {
+            return LocalDate.parse(requireText(value, "date"));
+        } catch (DateTimeParseException e) {
+            throw new CliUsageException("Invalid date: " + value, e);
+        }
+    }
+
+    private int parsePositiveInteger(String value, String name) {
+        try {
+            int parsed = Integer.parseInt(requireText(value, name));
+            if (parsed <= 0) {
+                throw new NumberFormatException("value must be positive");
+            }
+            return parsed;
+        } catch (NumberFormatException e) {
+            throw new CliUsageException("Invalid " + name + ": " + value, e);
         }
     }
 

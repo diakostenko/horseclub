@@ -11,6 +11,9 @@ import ru.sfedu.horseclub.api.lessons.TrainingBookingService;
 import ru.sfedu.horseclub.api.lessons.TrainingResourceAvailabilityService;
 import ru.sfedu.horseclub.api.lessons.TrainingSessionSearchCriteria;
 import ru.sfedu.horseclub.api.lessons.TrainingSessionSearchService;
+import ru.sfedu.horseclub.api.services.CompetitionRegistrationService;
+import ru.sfedu.horseclub.api.services.PaymentService;
+import ru.sfedu.horseclub.api.services.RentalService;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.history.HistoryContent;
 import ru.sfedu.horseclub.model.history.HistoryStatus;
@@ -34,6 +37,7 @@ import ru.sfedu.horseclub.model.people.ResponsiblePerson;
 import ru.sfedu.horseclub.model.services.Competition;
 import ru.sfedu.horseclub.model.services.CompetitionRegistration;
 import ru.sfedu.horseclub.model.services.Payment;
+import ru.sfedu.horseclub.model.services.PaymentMethod;
 import ru.sfedu.horseclub.model.services.PriceItem;
 import ru.sfedu.horseclub.model.services.Rental;
 import ru.sfedu.horseclub.model.tack.Equipment;
@@ -97,7 +101,7 @@ public class CliCommandExecutor {
     private <T extends LongIdentifiable> void executeTyped(
             CliCommand command, Class<T> entityType, OperationContext context) throws IOException {
         context.setClassName(entityType.getSimpleName());
-        if (command.getOperation().isTrainingWorkflow()) {
+        if (command.getOperation().isTrainingWorkflow() || command.getOperation().isServiceWorkflow()) {
             executeTrainingWorkflow(command, context);
             return;
         }
@@ -151,6 +155,8 @@ public class CliCommandExecutor {
                 criteria.setInstructorId(parseOptionalId(arguments.get(1)));
                 criteria.setHorseId(parseOptionalId(arguments.get(2)));
                 criteria.setClientId(parseOptionalId(arguments.get(3)));
+                criteria.setInstructorAvailable(parseAvailabilityFilter(arguments, 4));
+                criteria.setHorseAvailable(parseAvailabilityFilter(arguments, 5));
                 try (ICrudRepository<TrainingSession> sessions =
                              repositories.create(command.getProvider(), TrainingSession.class);
                      ICrudRepository<Booking> bookings =
@@ -180,6 +186,7 @@ public class CliCommandExecutor {
                 }
                 return;
             case BOOK:
+            case BOOK_GROUP:
                 context.setClassName("Booking");
                 try (ICrudRepository<Booking> bookings =
                              repositories.create(command.getProvider(), Booking.class);
@@ -187,9 +194,98 @@ public class CliCommandExecutor {
                              repositories.create(command.getProvider(), TrainingSession.class);
                      ICrudRepository<Client> clients =
                              repositories.create(command.getProvider(), Client.class)) {
-                    Booking result = new TrainingBookingService(bookings, sessions, clients)
-                            .book(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                    TrainingBookingService service = new TrainingBookingService(bookings, sessions, clients);
+                    Booking result = command.getOperation() == CliOperation.BOOK_GROUP
+                            ? service.bookGroup(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)))
+                            : service.book(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
                                     Long.valueOf(arguments.get(2)));
+                    context.setEntityState(result);
+                    context.setResult(Boolean.TRUE);
+                    logResult(command, result);
+                }
+                return;
+            case PAY_TRAINING:
+                context.setClassName("Payment");
+                try (ICrudRepository<Payment> payments =
+                             repositories.create(command.getProvider(), Payment.class);
+                     ICrudRepository<Booking> bookings =
+                             repositories.create(command.getProvider(), Booking.class);
+                     ICrudRepository<Subscription> subscriptions =
+                             repositories.create(command.getProvider(), Subscription.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class);
+                     ICrudRepository<PriceItem> priceItems =
+                             repositories.create(command.getProvider(), PriceItem.class)) {
+                    Payment result = new PaymentService(payments, bookings, subscriptions, clients, priceItems)
+                            .payTraining(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)), paymentMethod(arguments.get(3)));
+                    context.setEntityState(result);
+                    context.setResult(Boolean.TRUE);
+                    logResult(command, result);
+                }
+                return;
+            case BUY_SUBSCRIPTION:
+                context.setClassName("Subscription");
+                try (ICrudRepository<Payment> payments =
+                             repositories.create(command.getProvider(), Payment.class);
+                     ICrudRepository<Booking> bookings =
+                             repositories.create(command.getProvider(), Booking.class);
+                     ICrudRepository<Subscription> subscriptions =
+                             repositories.create(command.getProvider(), Subscription.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class);
+                     ICrudRepository<PriceItem> priceItems =
+                             repositories.create(command.getProvider(), PriceItem.class)) {
+                    Payment result = new PaymentService(payments, bookings, subscriptions, clients, priceItems)
+                            .buySubscription(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)), Long.valueOf(arguments.get(3)),
+                                    LocalDate.parse(arguments.get(4)), LocalDate.parse(arguments.get(5)),
+                                    Integer.valueOf(arguments.get(6)), paymentMethod(arguments.get(7)));
+                    context.setEntityState(result.getSubscription());
+                    context.setResult(result);
+                    logResult(command, result);
+                }
+                return;
+            case RENT_HORSE:
+            case RENT_EQUIPMENT:
+                context.setClassName("Rental");
+                try (ICrudRepository<Rental> rentals =
+                             repositories.create(command.getProvider(), Rental.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class);
+                     ICrudRepository<Horse> horses =
+                             repositories.create(command.getProvider(), Horse.class);
+                     ICrudRepository<Equipment> equipment =
+                             repositories.create(command.getProvider(), Equipment.class)) {
+                    RentalService service = new RentalService(rentals, clients, horses, equipment);
+                    Rental result = command.getOperation() == CliOperation.RENT_HORSE
+                            ? service.rentHorse(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)), LocalDateTime.parse(arguments.get(3)),
+                                    LocalDateTime.parse(arguments.get(4)))
+                            : service.rentEquipment(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)), LocalDateTime.parse(arguments.get(3)),
+                                    LocalDateTime.parse(arguments.get(4)));
+                    context.setEntityState(result);
+                    context.setResult(Boolean.TRUE);
+                    logResult(command, result);
+                }
+                return;
+            case REGISTER_COMPETITION:
+                context.setClassName("CompetitionRegistration");
+                try (ICrudRepository<CompetitionRegistration> registrations =
+                             repositories.create(command.getProvider(), CompetitionRegistration.class);
+                     ICrudRepository<Competition> competitions =
+                             repositories.create(command.getProvider(), Competition.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class);
+                     ICrudRepository<Horse> horses =
+                             repositories.create(command.getProvider(), Horse.class)) {
+                    CompetitionRegistration result = new CompetitionRegistrationService(
+                            registrations, competitions, clients, horses)
+                            .register(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)), parseOptionalId(arguments.get(3)),
+                                    arguments.get(4));
                     context.setEntityState(result);
                     context.setResult(Boolean.TRUE);
                     logResult(command, result);
@@ -233,6 +329,17 @@ public class CliCommandExecutor {
 
     private Long parseOptionalId(String value) {
         return "-".equals(value) ? null : Long.valueOf(value);
+    }
+
+    private Boolean parseAvailabilityFilter(java.util.List<String> arguments, int index) {
+        if (arguments.size() <= index || "-".equals(arguments.get(index))) {
+            return null;
+        }
+        return "available".equalsIgnoreCase(arguments.get(index));
+    }
+
+    private PaymentMethod paymentMethod(String value) {
+        return PaymentMethod.valueOf(value.toUpperCase(Locale.ROOT));
     }
 
     private <T extends LongIdentifiable> T readEntity(CliCommand command, Class<T> entityType) throws IOException {
@@ -316,10 +423,22 @@ public class CliCommandExecutor {
                 return "isHorseAvailable";
             case BOOK:
                 return "book";
+            case BOOK_GROUP:
+                return "bookGroup";
             case RESCHEDULE:
                 return "reschedule";
             case CANCEL:
                 return "cancel";
+            case PAY_TRAINING:
+                return "payTraining";
+            case BUY_SUBSCRIPTION:
+                return "buySubscription";
+            case RENT_HORSE:
+                return "rentHorse";
+            case RENT_EQUIPMENT:
+                return "rentEquipment";
+            case REGISTER_COMPETITION:
+                return "registerCompetition";
             default:
                 throw new IllegalArgumentException("Unsupported operation: " + operation);
         }

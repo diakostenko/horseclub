@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.exception.RepositoryException;
+import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.lessons.Booking;
 import ru.sfedu.horseclub.model.lessons.BookingStatus;
 import ru.sfedu.horseclub.model.lessons.TrainingSession;
@@ -19,6 +20,7 @@ public class TrainingBookingService {
     private final ICrudRepository<Booking> bookings;
     private final ICrudRepository<TrainingSession> sessions;
     private final ICrudRepository<Client> clients;
+    private final TrainingResourceAvailabilityService availability;
 
     public TrainingBookingService(ICrudRepository<Booking> bookings,
                                   ICrudRepository<TrainingSession> sessions,
@@ -26,9 +28,18 @@ public class TrainingBookingService {
         this.bookings = Objects.requireNonNull(bookings, "bookings repository must not be null");
         this.sessions = Objects.requireNonNull(sessions, "sessions repository must not be null");
         this.clients = Objects.requireNonNull(clients, "clients repository must not be null");
+        this.availability = new TrainingResourceAvailabilityService(sessions);
     }
 
     public Booking book(Long bookingId, Long clientId, Long trainingSessionId) {
+        return createBooking(bookingId, clientId, trainingSessionId, false);
+    }
+
+    public Booking bookGroup(Long bookingId, Long clientId, Long trainingSessionId) {
+        return createBooking(bookingId, clientId, trainingSessionId, true);
+    }
+
+    private Booking createBooking(Long bookingId, Long clientId, Long trainingSessionId, boolean groupBooking) {
         Objects.requireNonNull(bookingId, "bookingId must not be null");
         Objects.requireNonNull(clientId, "clientId must not be null");
         Objects.requireNonNull(trainingSessionId, "trainingSessionId must not be null");
@@ -36,6 +47,11 @@ public class TrainingBookingService {
         Client client = clients.readById(clientId)
                 .orElseThrow(() -> new IllegalArgumentException("Client not found: " + clientId));
         TrainingSession session = scheduledSession(trainingSessionId);
+        if (groupBooking && (session.getMaxParticipants() == null || session.getMaxParticipants() < 2)) {
+            throw new IllegalStateException("Training session is not configured for group bookings: "
+                    + trainingSessionId);
+        }
+        ensureResourceAvailability(session);
         ensureCapacity(session, null);
         ensureNoActiveDuplicate(clientId, trainingSessionId);
 
@@ -64,6 +80,7 @@ public class TrainingBookingService {
         }
 
         ensureCapacity(session, bookingId);
+        ensureResourceAvailability(session);
         ensureNoActiveDuplicate(clientId, trainingSessionId);
         booking.setTraining(session);
         if (!bookings.update(booking)) {
@@ -100,6 +117,31 @@ public class TrainingBookingService {
             throw new IllegalStateException("Training session is not scheduled: " + sessionId);
         }
         return session;
+    }
+
+    private void ensureResourceAvailability(TrainingSession session) {
+        if (session.getInstructor() == null || session.getInstructor().getId() == null) {
+            throw new IllegalStateException("Training session has no instructor: " + session.getId());
+        }
+        LocalDateTime startAt = session.getStartAt();
+        LocalDateTime endAt = session.getEndAt();
+        if (!availability.isInstructorAvailable(session.getInstructor().getId(),
+                startAt, endAt, session.getId())) {
+            throw new IllegalStateException("Instructor is not available for training session: " + session.getId());
+        }
+
+        if (session.getParticipatingHorses() == null) {
+            return;
+        }
+        for (Horse horse : session.getParticipatingHorses()) {
+            if (horse == null || horse.getId() == null) {
+                throw new IllegalStateException("Training session has a horse without an ID: " + session.getId());
+            }
+            if (!availability.isHorseAvailable(horse.getId(), startAt, endAt, session.getId())) {
+                throw new IllegalStateException("Horse " + horse.getId()
+                        + " is not available for training session: " + session.getId());
+            }
+        }
     }
 
     private void ensureCapacity(TrainingSession session, Long excludedBookingId) {

@@ -34,7 +34,7 @@ public class TrainingSessionSearchServiceTest {
         service = new TrainingSessionSearchService(sessions, bookings);
         sessions.create(session(1L, DAY, 10L, 20L));
         sessions.create(session(2L, DAY.plusDays(1), 11L, 21L));
-        sessions.create(session(3L, DAY, 10L, 22L));
+        sessions.create(session(3L, DAY, 10L, 20L));
         bookings.create(booking(1L, 30L, 1L, BookingStatus.CONFIRMED));
         bookings.create(booking(2L, 31L, 2L, BookingStatus.CONFIRMED));
         bookings.create(booking(3L, 30L, 3L, BookingStatus.CANCELLED));
@@ -78,6 +78,22 @@ public class TrainingSessionSearchServiceTest {
     @Test
     public void testSearchByClientNoMatch() {
         assertEquals(List.of(), sessionIds(search(criteria(null, null, null, 99L))));
+    }
+
+    @Test
+    public void testSearchFiltersOutSessionsWithBusyInstructor() {
+        TrainingSessionSearchCriteria criteria = criteria(null, null, null, null);
+        criteria.setInstructorAvailable(Boolean.TRUE);
+
+        assertEquals(List.of(2L), sessionIds(search(criteria)));
+    }
+
+    @Test
+    public void testSearchFiltersOutSessionsWithBusyHorse() {
+        TrainingSessionSearchCriteria criteria = criteria(null, null, null, null);
+        criteria.setHorseAvailable(Boolean.TRUE);
+
+        assertEquals(List.of(2L), sessionIds(search(criteria)));
     }
 
     @Test
@@ -138,6 +154,7 @@ public class TrainingSessionSearchServiceTest {
         TrainingSession session = new TrainingSession();
         session.setId(id);
         session.setStartAt(date.atTime(10, 0));
+        session.setEndAt(date.atTime(11, 0));
         Instructor instructor = new Instructor();
         instructor.setId(instructorId);
         session.setInstructor(instructor);

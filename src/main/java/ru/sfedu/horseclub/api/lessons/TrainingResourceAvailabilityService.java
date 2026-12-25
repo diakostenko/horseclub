@@ -21,30 +21,48 @@ public class TrainingResourceAvailabilityService {
     }
 
     public boolean isInstructorAvailable(Long instructorId, LocalDateTime startAt, LocalDateTime endAt) {
+        return isInstructorAvailable(instructorId, startAt, endAt, null);
+    }
+
+    public boolean isInstructorAvailable(Long instructorId,
+                                         LocalDateTime startAt,
+                                         LocalDateTime endAt,
+                                         Long excludedSessionId) {
         Objects.requireNonNull(instructorId, "instructorId must not be null");
         validateInterval(startAt, endAt);
 
         return isAvailable(startAt, endAt, session ->
                 session.getInstructor() != null
-                        && instructorId.equals(session.getInstructor().getId()));
+                        && instructorId.equals(session.getInstructor().getId()), excludedSessionId);
     }
 
     public boolean isHorseAvailable(Long horseId, LocalDateTime startAt, LocalDateTime endAt) {
+        return isHorseAvailable(horseId, startAt, endAt, null);
+    }
+
+    public boolean isHorseAvailable(Long horseId,
+                                    LocalDateTime startAt,
+                                    LocalDateTime endAt,
+                                    Long excludedSessionId) {
         Objects.requireNonNull(horseId, "horseId must not be null");
         validateInterval(startAt, endAt);
 
         return isAvailable(startAt, endAt, session ->
                 session.getParticipatingHorses() != null
                         && session.getParticipatingHorses().stream()
-                        .anyMatch(horse -> horse != null && horseId.equals(horse.getId())));
+                        .anyMatch(horse -> horse != null && horseId.equals(horse.getId())),
+                excludedSessionId);
     }
 
     private boolean isAvailable(LocalDateTime requestedStart,
                                 LocalDateTime requestedEnd,
-                                Predicate<TrainingSession> usesResource) {
+                                Predicate<TrainingSession> usesResource,
+                                Long excludedSessionId) {
         try {
             boolean available = sessions.readAll().stream()
                     .filter(session -> session != null && session.getStatus() != TrainingStatus.CANCELLED)
+                    .filter(session -> excludedSessionId == null
+                            || !excludedSessionId.equals(session.getId()))
                     .filter(usesResource)
                     .noneMatch(session -> overlaps(session, requestedStart, requestedEnd));
             log.info("availability[0]: available={}", available);

@@ -4,16 +4,19 @@ import org.junit.Before;
 import org.junit.Test;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.exception.RepositoryException;
+import ru.sfedu.horseclub.model.horses.Horse;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.lessons.Booking;
 import ru.sfedu.horseclub.model.lessons.BookingStatus;
 import ru.sfedu.horseclub.model.lessons.TrainingSession;
 import ru.sfedu.horseclub.model.lessons.TrainingStatus;
 import ru.sfedu.horseclub.model.people.Client;
+import ru.sfedu.horseclub.model.people.Instructor;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -42,6 +45,41 @@ public class TrainingBookingServiceTest {
         assertEquals(Long.valueOf(10L), booking.getTraining().getId());
         assertNotNull(booking.getCreatedAt());
         assertEquals(booking, bookings.readById(100L).orElseThrow());
+    }
+
+    @Test
+    public void bookGroupRequiresGroupCapacityAndCreatesBooking() {
+        Booking groupBooking = service.bookGroup(100L, 1L, 10L);
+
+        assertEquals(BookingStatus.CONFIRMED, groupBooking.getStatus());
+        assertThrows(IllegalStateException.class, () -> service.bookGroup(101L, 1L, 11L));
+    }
+
+    @Test
+    public void bookRejectsSessionWhenInstructorIsBusy() {
+        TrainingSession conflicting = session(12L, 2);
+        conflicting.setStartAt(sessions.readById(10L).orElseThrow().getStartAt().plusMinutes(30));
+        conflicting.setEndAt(sessions.readById(10L).orElseThrow().getEndAt().plusMinutes(30));
+        conflicting.setInstructor(sessions.readById(10L).orElseThrow().getInstructor());
+        sessions.create(conflicting);
+
+        assertThrows(IllegalStateException.class, () -> service.book(100L, 1L, 10L));
+    }
+
+    @Test
+    public void bookRejectsSessionWhenHorseIsBusy() {
+        TrainingSession target = sessions.readById(10L).orElseThrow();
+        Horse horse = horse(20L);
+        target.setParticipatingHorses(List.of(horse));
+        sessions.update(target);
+
+        TrainingSession conflicting = session(12L, 2);
+        conflicting.setStartAt(target.getStartAt().plusMinutes(30));
+        conflicting.setEndAt(target.getEndAt().plusMinutes(30));
+        conflicting.setParticipatingHorses(List.of(horse));
+        sessions.create(conflicting);
+
+        assertThrows(IllegalStateException.class, () -> service.book(100L, 1L, 10L));
     }
 
     @Test
@@ -125,8 +163,13 @@ public class TrainingBookingServiceTest {
     private TrainingSession session(long id, int capacity) {
         TrainingSession session = new TrainingSession();
         session.setId(id);
+        session.setStartAt(LocalDateTime.of(2026, 6, 15, 10, 0).plusDays(id));
+        session.setEndAt(session.getStartAt().plusHours(1));
         session.setStatus(TrainingStatus.SCHEDULED);
         session.setMaxParticipants(capacity);
+        Instructor instructor = new Instructor();
+        instructor.setId(100L + id);
+        session.setInstructor(instructor);
         return session;
     }
 
@@ -137,6 +180,12 @@ public class TrainingBookingServiceTest {
         booking.setTraining(session(sessionId, 2));
         booking.setStatus(status);
         return booking;
+    }
+
+    private Horse horse(long id) {
+        Horse horse = new Horse();
+        horse.setId(id);
+        return horse;
     }
 
     private static class TestRepository<T extends LongIdentifiable> implements ICrudRepository<T> {
