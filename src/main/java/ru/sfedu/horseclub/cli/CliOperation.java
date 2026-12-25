@@ -8,7 +8,13 @@ public enum CliOperation {
     READ_BY_ID("read-by-id"),
     READ_ALL("read-all"),
     UPDATE("update"),
-    DELETE_BY_ID("delete-by-id");
+    DELETE_BY_ID("delete-by-id"),
+    SEARCH("search"),
+    INSTRUCTOR_AVAILABLE("instructor-available"),
+    HORSE_AVAILABLE("horse-available"),
+    BOOK("book"),
+    RESCHEDULE("reschedule"),
+    CANCEL("cancel");
 
     private final String commandName;
 
@@ -33,5 +39,18 @@ public enum CliOperation {
 
     public boolean requiresJsonFile() {
         return this == CREATE || this == UPDATE;
+    }
+
+    String commandName() {
+        return commandName;
+    }
+
+    public boolean isTrainingWorkflow() {
+        return this == SEARCH
+                || this == INSTRUCTOR_AVAILABLE
+                || this == HORSE_AVAILABLE
+                || this == BOOK
+                || this == RESCHEDULE
+                || this == CANCEL;
     }
 }

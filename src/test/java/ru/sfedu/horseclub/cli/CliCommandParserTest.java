@@ -64,4 +64,40 @@ public class CliCommandParserTest {
         assertThrows(CliUsageException.class,
                 () -> parser.parse(new String[]{"csv", "Horse", "create", String.valueOf((char) 0)}));
     }
+
+    @Test
+    public void parsesTrainingSearchFilters() {
+        CliCommand command = parser.parse(new String[]{
+                "jdbc", "TrainingSession", "search", "2026-06-15", "12", "-", "34"
+        });
+
+        assertEquals(CliOperation.SEARCH, command.getOperation());
+        assertEquals(java.util.List.of("2026-06-15", "12", "-", "34"), command.getArguments());
+    }
+
+    @Test
+    public void parsesAvailabilityAndBookingCommands() {
+        CliCommand availability = parser.parse(new String[]{
+                "csv", "TrainingSession", "instructor-available",
+                "12", "2026-06-15T10:00", "2026-06-15T11:00"
+        });
+        CliCommand booking = parser.parse(new String[]{
+                "mongo", "Booking", "book", "101", "12", "25"
+        });
+
+        assertEquals(CliOperation.INSTRUCTOR_AVAILABLE, availability.getOperation());
+        assertEquals(CliOperation.BOOK, booking.getOperation());
+        assertEquals(java.util.List.of("101", "12", "25"), booking.getArguments());
+    }
+
+    @Test
+    public void rejectsInvalidTrainingWorkflowArguments() {
+        assertThrows(CliUsageException.class,
+                () -> parser.parse(new String[]{"csv", "TrainingSession", "search", "not-a-date", "-", "-", "-"}));
+        assertThrows(CliUsageException.class,
+                () -> parser.parse(new String[]{"csv", "Booking", "book", "1", "not-an-id", "3"}));
+        assertThrows(CliUsageException.class,
+                () -> parser.parse(new String[]{"csv", "TrainingSession", "horse-available",
+                        "2", "2026-06-15T12:00", "invalid"}));
+    }
 }

@@ -1,6 +1,9 @@
 package ru.sfedu.horseclub.cli;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 public final class CliCommand {
     private final CliProvider provider;
@@ -8,13 +11,16 @@ public final class CliCommand {
     private final CliOperation operation;
     private final Long id;
     private final Path jsonFile;
+    private final List<String> arguments;
 
-    CliCommand(CliProvider provider, String entity, CliOperation operation, Long id, Path jsonFile) {
+    CliCommand(CliProvider provider, String entity, CliOperation operation, Long id, Path jsonFile,
+               List<String> arguments) {
         this.provider = provider;
         this.entity = entity;
         this.operation = operation;
         this.id = id;
         this.jsonFile = jsonFile;
+        this.arguments = Collections.unmodifiableList(new ArrayList<>(arguments));
     }
 
     public CliProvider getProvider() {
@@ -35,5 +41,9 @@ public final class CliCommand {
 
     public Path getJsonFile() {
         return jsonFile;
+    }
+
+    public List<String> getArguments() {
+        return arguments;
     }
 }

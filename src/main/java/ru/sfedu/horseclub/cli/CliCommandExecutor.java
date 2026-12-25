@@ -7,6 +7,10 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.api.IHistoryRepository;
+import ru.sfedu.horseclub.api.lessons.TrainingBookingService;
+import ru.sfedu.horseclub.api.lessons.TrainingResourceAvailabilityService;
+import ru.sfedu.horseclub.api.lessons.TrainingSessionSearchCriteria;
+import ru.sfedu.horseclub.api.lessons.TrainingSessionSearchService;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.history.HistoryContent;
 import ru.sfedu.horseclub.model.history.HistoryStatus;
@@ -36,6 +40,8 @@ import ru.sfedu.horseclub.model.tack.Equipment;
 import ru.sfedu.horseclub.utils.HistoryFactory;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -91,6 +97,10 @@ public class CliCommandExecutor {
     private <T extends LongIdentifiable> void executeTyped(
             CliCommand command, Class<T> entityType, OperationContext context) throws IOException {
         context.setClassName(entityType.getSimpleName());
+        if (command.getOperation().isTrainingWorkflow()) {
+            executeTrainingWorkflow(command, context);
+            return;
+        }
         try (ICrudRepository<T> repository = repositories.create(command.getProvider(), entityType)) {
             switch (command.getOperation()) {
                 case CREATE:
@@ -131,6 +141,100 @@ public class CliCommandExecutor {
         }
     }
 
+    private void executeTrainingWorkflow(CliCommand command, OperationContext context) throws IOException {
+        java.util.List<String> arguments = command.getArguments();
+        switch (command.getOperation()) {
+            case SEARCH:
+                context.setClassName("TrainingSession");
+                TrainingSessionSearchCriteria criteria = new TrainingSessionSearchCriteria();
+                criteria.setDate("-".equals(arguments.get(0)) ? null : LocalDate.parse(arguments.get(0)));
+                criteria.setInstructorId(parseOptionalId(arguments.get(1)));
+                criteria.setHorseId(parseOptionalId(arguments.get(2)));
+                criteria.setClientId(parseOptionalId(arguments.get(3)));
+                try (ICrudRepository<TrainingSession> sessions =
+                             repositories.create(command.getProvider(), TrainingSession.class);
+                     ICrudRepository<Booking> bookings =
+                             repositories.create(command.getProvider(), Booking.class)) {
+                    java.util.List<TrainingSession> result =
+                            new TrainingSessionSearchService(sessions, bookings).search(criteria);
+                    context.setEntityState(result);
+                    context.setResult(result.size());
+                    logResult(command, result);
+                }
+                return;
+            case INSTRUCTOR_AVAILABLE:
+            case HORSE_AVAILABLE:
+                context.setClassName("TrainingSession");
+                try (ICrudRepository<TrainingSession> sessions =
+                             repositories.create(command.getProvider(), TrainingSession.class)) {
+                    TrainingResourceAvailabilityService availability =
+                            new TrainingResourceAvailabilityService(sessions);
+                    Long resourceId = Long.valueOf(arguments.get(0));
+                    LocalDateTime startAt = LocalDateTime.parse(arguments.get(1));
+                    LocalDateTime endAt = LocalDateTime.parse(arguments.get(2));
+                    boolean available = command.getOperation() == CliOperation.INSTRUCTOR_AVAILABLE
+                            ? availability.isInstructorAvailable(resourceId, startAt, endAt)
+                            : availability.isHorseAvailable(resourceId, startAt, endAt);
+                    context.setResult(available);
+                    logResult(command, available);
+                }
+                return;
+            case BOOK:
+                context.setClassName("Booking");
+                try (ICrudRepository<Booking> bookings =
+                             repositories.create(command.getProvider(), Booking.class);
+                     ICrudRepository<TrainingSession> sessions =
+                             repositories.create(command.getProvider(), TrainingSession.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class)) {
+                    Booking result = new TrainingBookingService(bookings, sessions, clients)
+                            .book(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
+                                    Long.valueOf(arguments.get(2)));
+                    context.setEntityState(result);
+                    context.setResult(Boolean.TRUE);
+                    logResult(command, result);
+                }
+                return;
+            case RESCHEDULE:
+                context.setClassName("Booking");
+                try (ICrudRepository<Booking> bookings =
+                             repositories.create(command.getProvider(), Booking.class);
+                     ICrudRepository<TrainingSession> sessions =
+                             repositories.create(command.getProvider(), TrainingSession.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class)) {
+                    Booking result = new TrainingBookingService(bookings, sessions, clients)
+                            .reschedule(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)));
+                    context.setEntityState(result);
+                    context.setResult(Boolean.TRUE);
+                    logResult(command, result);
+                }
+                return;
+            case CANCEL:
+                context.setClassName("Booking");
+                try (ICrudRepository<Booking> bookings =
+                             repositories.create(command.getProvider(), Booking.class);
+                     ICrudRepository<TrainingSession> sessions =
+                             repositories.create(command.getProvider(), TrainingSession.class);
+                     ICrudRepository<Client> clients =
+                             repositories.create(command.getProvider(), Client.class)) {
+                    String reason = arguments.size() == 1 ? null : arguments.get(1);
+                    Booking result = new TrainingBookingService(bookings, sessions, clients)
+                            .cancel(Long.valueOf(arguments.get(0)), reason);
+                    context.setEntityState(result);
+                    context.setResult(Boolean.TRUE);
+                    logResult(command, result);
+                }
+                return;
+            default:
+                throw new IllegalArgumentException("Unsupported training operation: " + command.getOperation());
+        }
+    }
+
+    private Long parseOptionalId(String value) {
+        return "-".equals(value) ? null : Long.valueOf(value);
+    }
+
     private <T extends LongIdentifiable> T readEntity(CliCommand command, Class<T> entityType) throws IOException {
         T entity = jsonMapper.readValue(command.getJsonFile().toFile(), entityType);
         if (entity.getId() == null) {
@@ -158,6 +262,7 @@ public class CliCommandExecutor {
                 snapshot.put("id", command.getId());
                 snapshot.put("jsonFile", command.getJsonFile() == null
                         ? null : command.getJsonFile().toString());
+                snapshot.put("arguments", command.getArguments());
             }
             if (context.getEntityState() != null) {
                 snapshot.put("entityState", toHistoryValue(context.getEntityState()));
@@ -203,6 +308,18 @@ public class CliCommandExecutor {
                 return "update";
             case DELETE_BY_ID:
                 return "deleteById";
+            case SEARCH:
+                return "search";
+            case INSTRUCTOR_AVAILABLE:
+                return "isInstructorAvailable";
+            case HORSE_AVAILABLE:
+                return "isHorseAvailable";
+            case BOOK:
+                return "book";
+            case RESCHEDULE:
+                return "reschedule";
+            case CANCEL:
+                return "cancel";
             default:
                 throw new IllegalArgumentException("Unsupported operation: " + operation);
         }
