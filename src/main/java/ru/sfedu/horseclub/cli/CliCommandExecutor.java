@@ -392,10 +392,9 @@ public class CliCommandExecutor {
                     content.getClassName(), content.getMethodName(), content.getStatus());
         } catch (RuntimeException historyFailure) {
             log.error("recordHistory[2]: cannot save CLI history", historyFailure);
-            if (operationFailure == null) {
-                throw historyFailure;
+            if (operationFailure != null) {
+                operationFailure.addSuppressed(historyFailure);
             }
-            operationFailure.addSuppressed(historyFailure);
         }
     }
 

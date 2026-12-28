@@ -1,25 +1,46 @@
 package ru.sfedu.horseclub.cli;
 
+import com.mongodb.ConnectionString;
+import com.mongodb.MongoException;
+import com.mongodb.MongoClientSettings;
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.MongoClients;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+import org.bson.Document;
+import ru.sfedu.horseclub.Constants;
 import ru.sfedu.horseclub.api.CompositeCrudRepository;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.api.IHistoryRepository;
+import ru.sfedu.horseclub.exception.RepositoryException;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class CompositeRepositoryFactory implements CliRepositoryFactory {
+    private static final Logger log = LogManager.getLogger(CompositeRepositoryFactory.class);
+
     private final CliRepositoryFactory delegate;
+    private final Function<String, String> configuration;
+    private final Consumer<String> mongoConnectionCheck;
 
     public CompositeRepositoryFactory(Function<String, String> configuration) {
-        this(new DefaultCliRepositoryFactory(configuration));
+        this(new DefaultCliRepositoryFactory(configuration), configuration,
+                CompositeRepositoryFactory::checkMongoConnection);
     }
 
-    public CompositeRepositoryFactory(CliRepositoryFactory delegate) {
+    CompositeRepositoryFactory(
+            CliRepositoryFactory delegate,
+            Function<String, String> configuration,
+            Consumer<String> mongoConnectionCheck) {
         this.delegate = Objects.requireNonNull(delegate, "delegate must not be null");
+        this.configuration = Objects.requireNonNull(configuration, "configuration must not be null");
+        this.mongoConnectionCheck =
+                Objects.requireNonNull(mongoConnectionCheck, "mongoConnectionCheck must not be null");
     }
 
     @Override
@@ -33,8 +54,22 @@ public class CompositeRepositoryFactory implements CliRepositoryFactory {
             ICrudRepository<T> jdbc = createTarget(CliProvider.JDBC, entityType, created);
             ICrudRepository<T> xml = createTarget(CliProvider.XML, entityType, created);
             ICrudRepository<T> csv = createTarget(CliProvider.CSV, entityType, created);
-            ICrudRepository<T> mongo = createTarget(CliProvider.MONGO, entityType, created);
-            return new CompositeCrudRepository<>(jdbc, xml, Arrays.asList(csv, mongo));
+            List<ICrudRepository<T>> additional = new ArrayList<>();
+            additional.add(csv);
+
+            String mongoUri = Objects.requireNonNull(
+                    configuration.apply(Constants.MONGO_URI), "MongoDB URI must not be null");
+            boolean mongoAvailable = true;
+            try {
+                mongoConnectionCheck.accept(mongoUri);
+            } catch (RepositoryException unavailable) {
+                log.warn("MongoDB unavailable; continuing without MongoDB", unavailable);
+                mongoAvailable = false;
+            }
+            if (mongoAvailable) {
+                additional.add(createTarget(CliProvider.MONGO, entityType, created));
+            }
+            return new CompositeCrudRepository<>(jdbc, xml, additional);
         } catch (RuntimeException failure) {
             closeCreated(created, failure);
             throw failure;
@@ -44,6 +79,18 @@ public class CompositeRepositoryFactory implements CliRepositoryFactory {
     @Override
     public IHistoryRepository createHistoryRepository() {
         return delegate.createHistoryRepository();
+    }
+
+    private static void checkMongoConnection(String uri) {
+        ConnectionString connectionString = new ConnectionString(uri);
+        MongoClientSettings settings = MongoClientSettings.builder()
+                .applyConnectionString(connectionString)
+                .build();
+        try (MongoClient client = MongoClients.create(settings)) {
+            client.getDatabase("admin").runCommand(new Document("ping", 1));
+        } catch (MongoException e) {
+            throw new RepositoryException("MongoDB is unavailable", e);
+        }
     }
 
     private <T extends LongIdentifiable> ICrudRepository<T> createTarget(

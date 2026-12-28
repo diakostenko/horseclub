@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -112,6 +113,35 @@ public class CliCommandExecutorTest {
         assertNotNull(content.getObject().get("error"));
     }
 
+    @Test
+    public void historyFailureDoesNotFailSuccessfulCommand() throws IOException {
+        TestRepository repository = new TestRepository();
+        TestRepositoryFactory repositories = new TestRepositoryFactory(repository);
+        repositories.history.saveFailure = new IllegalStateException("history unavailable");
+
+        new CliCommandExecutor(repositories).execute(new String[]{"csv", "Horse", "read-all"});
+
+        assertEquals(1, repository.closeCount);
+        assertEquals(1, repositories.history.saveAttempts);
+        assertTrue(repositories.history.contents.isEmpty());
+    }
+
+    @Test
+    public void historyFailureDoesNotMaskOperationFailure() {
+        TestRepository repository = new TestRepository();
+        repository.failReadAll = true;
+        TestRepositoryFactory repositories = new TestRepositoryFactory(repository);
+        IllegalStateException historyFailure = new IllegalStateException("history unavailable");
+        repositories.history.saveFailure = historyFailure;
+
+        IllegalStateException operationFailure = assertThrows(IllegalStateException.class,
+                () -> new CliCommandExecutor(repositories).execute(new String[]{"csv", "Horse", "read-all"}));
+
+        assertEquals("test repository failure", operationFailure.getMessage());
+        assertEquals(1, operationFailure.getSuppressed().length);
+        assertSame(historyFailure, operationFailure.getSuppressed()[0]);
+    }
+
     private static class TestRepositoryFactory implements CliRepositoryFactory {
         private final TestRepository repository;
         private final TestHistoryRepository history = new TestHistoryRepository();
@@ -179,9 +209,15 @@ public class CliCommandExecutorTest {
 
     private static class TestHistoryRepository implements IHistoryRepository {
         private final List<HistoryContent> contents = new ArrayList<>();
+        private RuntimeException saveFailure;
+        private int saveAttempts;
 
         @Override
         public void save(HistoryContent content) {
+            saveAttempts++;
+            if (saveFailure != null) {
+                throw saveFailure;
+            }
             contents.add(content);
         }
 
