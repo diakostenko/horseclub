@@ -5,9 +5,11 @@ import org.junit.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class HorseClubClientTest {
@@ -76,5 +78,59 @@ public class HorseClubClientTest {
         });
 
         assertEquals(HorseClubClient.EXIT_FAILURE, client.run(new String[]{"csv", "Horse", "read-all"}));
+    }
+
+    @Test
+    public void runApplicationWithoutArgumentsStartsShell() {
+        AtomicBoolean shellStarted = new AtomicBoolean();
+
+        int exitCode = HorseClubClient.runApplication(new String[0],
+                arguments -> {
+                    throw new AssertionError("CLI runner must not be used without arguments");
+                },
+                () -> shellStarted.set(true));
+
+        assertEquals(HorseClubClient.EXIT_SUCCESS, exitCode);
+        assertTrue(shellStarted.get());
+    }
+
+    @Test
+    public void runApplicationWithArgumentsKeepsLegacyCliPath() {
+        String[] expectedArguments = {"csv", "Horse", "read-all"};
+        AtomicBoolean shellStarted = new AtomicBoolean();
+
+        int exitCode = HorseClubClient.runApplication(expectedArguments,
+                arguments -> assertArrayEquals(expectedArguments, arguments),
+                () -> shellStarted.set(true));
+
+        assertEquals(HorseClubClient.EXIT_SUCCESS, exitCode);
+        assertFalse(shellStarted.get());
+    }
+
+    @Test
+    public void runApplicationWithInvalidArgumentsKeepsLegacyUsageCode() {
+        AtomicBoolean shellStarted = new AtomicBoolean();
+
+        int exitCode = HorseClubClient.runApplication(new String[]{"invalid"},
+                arguments -> {
+                    throw new ru.sfedu.horseclub.cli.CliUsageException("invalid arguments");
+                },
+                () -> shellStarted.set(true));
+
+        assertEquals(HorseClubClient.EXIT_USAGE, exitCode);
+        assertFalse(shellStarted.get());
+    }
+
+    @Test
+    public void runApplicationReportsShellFailure() {
+        int exitCode = HorseClubClient.runApplication(new String[0],
+                arguments -> {
+                    throw new AssertionError("CLI runner must not be used without arguments");
+                },
+                () -> {
+                    throw new IOException("test shell failure");
+                });
+
+        assertEquals(HorseClubClient.EXIT_FAILURE, exitCode);
     }
 }

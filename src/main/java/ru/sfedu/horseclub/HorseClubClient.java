@@ -7,6 +7,7 @@ import ru.sfedu.horseclub.cli.CliConfigurationLoader;
 import ru.sfedu.horseclub.cli.CliRepositoryFactory;
 import ru.sfedu.horseclub.cli.CliUsageException;
 import ru.sfedu.horseclub.cli.DefaultCliRepositoryFactory;
+import ru.sfedu.horseclub.cli.InteractiveShell;
 import ru.sfedu.horseclub.utils.ConfigurationUtilBase;
 
 import java.io.IOException;
@@ -30,10 +31,31 @@ public class HorseClubClient {
     }
 
     public static void main(String[] args) {
-        int exitCode = new HorseClubClient().run(args);
+        int exitCode = runApplication(args, HorseClubClient::executeCliCommand,
+                () -> new InteractiveShell().run());
         LogManager.shutdown();
         if (exitCode != EXIT_SUCCESS) {
             System.exit(exitCode);
+        }
+    }
+
+    static int runApplication(String[] arguments, CliCommandRunner commandRunner, InteractiveRunner shellRunner) {
+        Objects.requireNonNull(arguments, "arguments must not be null");
+        Objects.requireNonNull(commandRunner, "commandRunner must not be null");
+        Objects.requireNonNull(shellRunner, "shellRunner must not be null");
+        HorseClubClient client = new HorseClubClient(commandRunner);
+        if (arguments.length != 0) {
+            return client.run(arguments);
+        }
+
+        client.logBasicSystemInfo();
+        try {
+            shellRunner.run();
+            log.info("Application completed successfully");
+            return EXIT_SUCCESS;
+        } catch (Exception e) {
+            log.error("Interactive shell failed", e);
+            return EXIT_FAILURE;
         }
     }
 
@@ -80,5 +102,10 @@ public class HorseClubClient {
     @FunctionalInterface
     interface CliCommandRunner {
         void execute(String[] arguments) throws Exception;
+    }
+
+    @FunctionalInterface
+    interface InteractiveRunner {
+        void run() throws Exception;
     }
 }
