@@ -471,7 +471,7 @@ public final class EntityForm {
     public static final class FormCancelledException extends IOException {
         private static final long serialVersionUID = 1L;
 
-        private FormCancelledException() {
+        FormCancelledException() {
             super("Ввод формы отменён.");
         }
     }

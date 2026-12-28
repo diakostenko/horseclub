@@ -60,7 +60,7 @@ public final class InteractiveShell {
                     "Вернуться на предыдущий уровень меню.", "нет", "back"),
             new CommandDefinition("crud-create", "create", "Создать",
                     "Создать объект выбранной сущности; ID назначается автоматически.",
-                    "Значения полей сущности", "1 → заполнить поля"),
+                    "Значения полей сущности", "1 (создать) → заполнить поля"),
             new CommandDefinition("crud-read-all", "read-all", "Показать все",
                     "Показать все объекты выбранной сущности.",
                     "Параметры не требуются", "2"),
@@ -338,6 +338,10 @@ public final class InteractiveShell {
     }
 
     private void printCommandError(Exception exception) {
+        if (exception instanceof EntityForm.FormCancelledException) {
+            output.println("Ввод отменён.");
+            return;
+        }
         output.println("Не удалось обработать ввод: " + messageOf(exception));
     }
 
@@ -544,6 +548,9 @@ public final class InteractiveShell {
         output.print("Причина отмены (необязательно): ");
         output.flush();
         String reason = readLine();
+        if (reason != null && reason.trim().equalsIgnoreCase("back")) {
+            throw new EntityForm.FormCancelledException();
+        }
         if (reason == null || reason.trim().isEmpty()) {
             executeAndPrint("Booking", "cancel", id);
         } else {
@@ -759,6 +766,9 @@ public final class InteractiveShell {
                 throw new IOException("Ввод завершён.");
             }
             value = value.trim();
+            if (value.equalsIgnoreCase("back")) {
+                throw new EntityForm.FormCancelledException();
+            }
             if (value.isEmpty()) {
                 if (emptyValue != null) {
                     return emptyValue;
@@ -886,11 +896,11 @@ public final class InteractiveShell {
                 command("pay-training", "pay-training", "Оплатить тренировку",
                         "Оплатить тренировку; ID платежа назначается автоматически.",
                         "ID записи, ID позиции прайса, способ оплаты",
-                        "100, 501, cash"),
+                        "100, 501, 1"),
                 command("buy-subscription", "buy-subscription", "Купить абонемент",
                         "Создать и оплатить абонемент; ID абонемента, затем ID платежа, назначаются автоматически.",
                         "ID клиента, ID позиции прайса, начало, конец, число занятий, способ оплаты",
-                        "12, 502, 2026-06-15, 2026-07-15, 8, online"),
+                        "12, 502, 2026-06-15, 2026-07-15, 8, 4"),
                 crudCommand("manage-price-list", "price-items", "Управлять прайсом",
                         "Позиции прайса нужны для оплаты тренировок и абонементов.")));
         catalog.add(section(5, "Дополнительные услуги",

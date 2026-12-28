@@ -131,6 +131,19 @@ public class InteractiveShellTest {
     }
 
     @Test
+    public void backCancelsWorkflowPrompt() {
+        MemoryFactory repositories = new MemoryFactory();
+        StringWriter captured = new StringWriter();
+        InteractiveShell shell = new InteractiveShell(
+                new StringReader("3\n1\nback\nback\nexit\n"), new PrintWriter(captured),
+                new CliCommandExecutor(repositories), repositories, CliProvider.CSV);
+
+        shell.run();
+
+        assertTrue(captured.toString().contains("Ввод отменён."));
+    }
+
+    @Test
     public void subscriptionMenuPassesSubscriptionIdBeforePaymentId() {
         MemoryFactory repositories = new MemoryFactory();
         Payment payment = new Payment();
