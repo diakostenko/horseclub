@@ -1,0 +1,163 @@
+@startuml
+top to bottom direction
+skinparam shadowing false
+skinparam linetype ortho
+hide stereotype
+skinparam usecase {
+  BackgroundColor #FFFFFF
+  BorderColor #7A8CA5
+  BackgroundColor<<main>> #DCE9F5
+  BorderColor<<main>> #34536B
+  BorderThickness<<main>> 2
+}
+skinparam rectangle {
+  BackgroundColor #F4F7FA
+  BorderColor #B9C6D6
+}
+
+actor "Пользователь" as User
+actor "Система" as SYS
+
+rectangle "Конный клуб" {
+  usecase "Записаться на тренировку" as BOOK <<main>>
+  usecase "Записаться на групповую\nтренировку" as GRP
+  usecase "Проверить занятость\nинструктора" as CI
+  usecase "Проверить занятость\nлошади" as CH
+  usecase "Просматривать тренировки" as VIEW <<main>>
+  usecase "Фильтр по дате" as F1
+  usecase "Фильтр по инструктору" as F2
+  usecase "Фильтр по лошади" as F3
+  usecase "Фильтр по клиенту" as F4
+  usecase "Фильтр по занятости\nинструктора" as F5
+  usecase "Фильтр по занятости\nлошади" as F6
+  usecase "Изменить запись\nна тренировку" as EDIT <<main>>
+  usecase "Перенести тренировку" as MOVE
+  usecase "Отменить запись" as CANCEL
+  usecase "Оплатить услуги" as PAYM <<main>>
+  usecase "Оплатить тренировку" as PAY1
+  usecase "Приобрести абонемент" as SUB
+  usecase "Воспользоваться\nдополнительными услугами" as EXTRA <<main>>
+  usecase "Арендовать лошадь" as RENTH
+  usecase "Арендовать снаряжение" as RENTG
+  usecase "Записаться на соревнование" as COMP
+  usecase "Управлять лошадьми\nи уходом" as MHORSE <<main>>
+  usecase "Лошади" as E1
+  usecase "Питание лошадей" as E2
+  usecase "Здоровье лошадей" as E3
+  usecase "Снаряжение" as E4
+  usecase "Стойла" as E5
+  usecase "Управлять людьми" as MPEOPLE <<main>>
+  usecase "Клиенты" as E6
+  usecase "Инструкторы" as E7
+  usecase "Страховки" as E8
+  usecase "Сотрудники" as E9
+  usecase "Питание сотрудников" as E10
+  usecase "Ответственные лица" as E11
+  usecase "Управлять занятиями" as MLESSON <<main>>
+  usecase "Тренировки" as E12
+  usecase "Манежи" as E13
+  usecase "Виды тренировок" as E14
+  usecase "Расписание" as E15
+  usecase "Абонементы" as E16
+  usecase "Отслеживать изменения\nданных" as TRACK <<main>>
+  usecase "Сохранить историю\nизменений" as HIST
+  usecase "Обработать ошибку" as ERR
+  BOOK -[hidden]down-> GRP
+  GRP -[hidden]right-> CI
+  CI -[hidden]right-> CH
+  GRP -[hidden]down-> VIEW
+  VIEW -[hidden]down-> F1
+  F1 -[hidden]right-> F2
+  F2 -[hidden]right-> F3
+  F3 -[hidden]right-> F4
+  F4 -[hidden]right-> F5
+  F5 -[hidden]right-> F6
+  F1 -[hidden]down-> EDIT
+  EDIT -[hidden]down-> MOVE
+  MOVE -[hidden]right-> CANCEL
+  MOVE -[hidden]down-> PAYM
+  PAYM -[hidden]down-> PAY1
+  PAY1 -[hidden]right-> SUB
+  PAY1 -[hidden]down-> EXTRA
+  EXTRA -[hidden]down-> RENTH
+  RENTH -[hidden]right-> RENTG
+  RENTG -[hidden]right-> COMP
+  RENTH -[hidden]down-> MHORSE
+  MHORSE -[hidden]down-> E1
+  E1 -[hidden]right-> E2
+  E2 -[hidden]right-> E3
+  E3 -[hidden]right-> E4
+  E4 -[hidden]right-> E5
+  E1 -[hidden]down-> MPEOPLE
+  MPEOPLE -[hidden]down-> E6
+  E6 -[hidden]right-> E7
+  E7 -[hidden]right-> E8
+  E8 -[hidden]right-> E9
+  E9 -[hidden]right-> E10
+  E10 -[hidden]right-> E11
+  E6 -[hidden]down-> MLESSON
+  MLESSON -[hidden]down-> E12
+  E12 -[hidden]right-> E13
+  E13 -[hidden]right-> E14
+  E14 -[hidden]right-> E15
+  E15 -[hidden]right-> E16
+  E12 -[hidden]down-> TRACK
+  TRACK -[hidden]down-> HIST
+  HIST -[hidden]right-> ERR
+}
+
+BOOK <-----left----- User
+BOOK <-----left----- SYS
+VIEW <-[norank]- User
+VIEW <-[norank]- SYS
+EDIT <-[norank]- User
+EDIT <-[norank]- SYS
+PAYM <-[norank]- User
+PAYM <-[norank]- SYS
+EXTRA <-[norank]- User
+EXTRA <-[norank]- SYS
+MHORSE <-[norank]- User
+MHORSE <-[norank]- SYS
+MPEOPLE <-[norank]- User
+MPEOPLE <-[norank]- SYS
+MLESSON <-[norank]- User
+MLESSON <-[norank]- SYS
+TRACK <-[norank]- User
+TRACK <-[norank]- SYS
+
+GRP .up.> BOOK : <<extend>>
+BOOK .down.> CI : <<include>>
+BOOK .down.> CH : <<include>>
+F1 .up.> VIEW : <<extend>>
+F2 .up.> VIEW : <<extend>>
+F3 .up.> VIEW : <<extend>>
+F4 .up.> VIEW : <<extend>>
+F5 .up.> VIEW : <<extend>>
+F6 .up.> VIEW : <<extend>>
+MOVE .up.> EDIT : <<extend>>
+CANCEL .up.> EDIT : <<extend>>
+PAY1 .up.> PAYM : <<extend>>
+SUB .up.> PAYM : <<extend>>
+RENTH .up.> EXTRA : <<extend>>
+RENTG .up.> EXTRA : <<extend>>
+COMP .up.> EXTRA : <<extend>>
+E1 .up.> MHORSE : <<extend>>
+E2 .up.> MHORSE : <<extend>>
+E3 .up.> MHORSE : <<extend>>
+E4 .up.> MHORSE : <<extend>>
+E5 .up.> MHORSE : <<extend>>
+E6 .up.> MPEOPLE : <<extend>>
+E7 .up.> MPEOPLE : <<extend>>
+E8 .up.> MPEOPLE : <<extend>>
+E9 .up.> MPEOPLE : <<extend>>
+E10 .up.> MPEOPLE : <<extend>>
+E11 .up.> MPEOPLE : <<extend>>
+E12 .up.> MLESSON : <<extend>>
+E13 .up.> MLESSON : <<extend>>
+E14 .up.> MLESSON : <<extend>>
+E15 .up.> MLESSON : <<extend>>
+E16 .up.> MLESSON : <<extend>>
+TRACK .down.> HIST : <<include>>
+ERR .up.> TRACK : <<extend>>\n(если объект не найден)
+
+@enduml
