@@ -7,7 +7,9 @@ import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.horses.HorseFeedingPlan;
 import ru.sfedu.horseclub.model.history.HistoryContent;
 import ru.sfedu.horseclub.model.horses.Horse;
+import ru.sfedu.horseclub.model.lessons.TrainingSession;
 import ru.sfedu.horseclub.model.people.Client;
+import ru.sfedu.horseclub.model.people.Instructor;
 import ru.sfedu.horseclub.model.people.Person;
 
 import java.io.PrintWriter;
@@ -65,6 +67,52 @@ public class EntityFormTest {
         assertEquals(LocalDate.of(2026, 1, 1), created.getValidFrom());
         assertTrue(captured.toString().contains("Некорректное значение"));
         assertTrue(captured.toString().contains("Попробуйте ещё раз."));
+    }
+
+    @Test
+    public void createRequiresHorseNameAndAllowsBackToCancel() throws Exception {
+        MemoryFactory repositories = new MemoryFactory();
+        List<String> responses = new ArrayList<>();
+        responses.add("");
+        responses.add("Comet");
+        for (int i = 0; i < 10; i++) {
+            responses.add("");
+        }
+        StringWriter captured = new StringWriter();
+        EntityForm form = new EntityForm(new StringReader(String.join("\n", responses) + "\n"),
+                new PrintWriter(captured), repositories, CliProvider.CSV, entity -> { });
+
+        Horse horse = form.create(Horse.class);
+
+        assertEquals("Comet", horse.getRegisteredName());
+        assertTrue(captured.toString().contains("поле обязательно для заполнения"));
+        assertThrows(EntityForm.FormCancelledException.class,
+                () -> form("back\n", new MemoryFactory()).create(Horse.class));
+    }
+
+    @Test
+    public void createRequiresTrainingFieldsAndRepromptsUntilTimeRangeIsValid() throws Exception {
+        MemoryFactory repositories = new MemoryFactory();
+        MemoryRepository<Instructor> instructors = new MemoryRepository<>();
+        Instructor instructor = new Instructor();
+        instructor.setId(11L);
+        instructors.create(instructor);
+        repositories.register(Instructor.class, instructors);
+        String script = String.join("\n",
+                "", "2026-12-29T11:00", "2026-12-29T10:00", "", "1",
+                "", "", "", "", "11", "", "", "", "2026-12-29T12:00");
+        StringWriter captured = new StringWriter();
+        EntityForm form = new EntityForm(new StringReader(script), new PrintWriter(captured),
+                repositories, CliProvider.CSV, entity -> { });
+
+        TrainingSession training = form.create(TrainingSession.class);
+
+        assertEquals(java.time.LocalDateTime.parse("2026-12-29T11:00"), training.getStartAt());
+        assertEquals(java.time.LocalDateTime.parse("2026-12-29T12:00"), training.getEndAt());
+        assertEquals(instructor, training.getInstructor());
+        assertTrue(training.getStatus() != null);
+        assertTrue(captured.toString().contains("поле обязательно для заполнения"));
+        assertTrue(captured.toString().contains("Время начала должно быть раньше времени окончания."));
     }
 
     @Test

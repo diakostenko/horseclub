@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ru.sfedu.horseclub.api.ICrudRepository;
 import ru.sfedu.horseclub.model.LongIdentifiable;
+import ru.sfedu.horseclub.model.horses.Horse;
+import ru.sfedu.horseclub.model.lessons.TrainingSession;
 import ru.sfedu.horseclub.model.people.Person;
 
 import java.beans.IntrospectionException;
@@ -64,6 +66,7 @@ public final class EntityForm {
             Object value = readField(property, entity, false);
             writeProperty(property, entity, value);
         }
+        validateEntity(entity);
         return entity;
     }
 
@@ -76,6 +79,7 @@ public final class EntityForm {
             Object value = readField(property, current, true);
             writeProperty(property, current, value);
         }
+        validateEntity(current);
         return current;
     }
 
@@ -104,7 +108,7 @@ public final class EntityForm {
         String lastInputError = null;
         while (true) {
             output.print(property.name + " (" + hint(rawType, genericType) + ")"
-                    + fieldPromptSuffix(rawType, updating) + ": ");
+                    + fieldPromptSuffix(rawType, updating, isRequired(entity, property.name)) + ": ");
             output.flush();
             String text = input.readLine();
             if (text == null) {
@@ -113,9 +117,18 @@ public final class EntityForm {
                         + property.name + "." + detail);
             }
             text = text.trim();
+            if (text.equalsIgnoreCase("back")) {
+                throw new FormCancelledException();
+            }
             if (text.isEmpty()) {
-                if (updating) {
+                boolean required = isRequired(entity, property.name);
+                if (updating && (!required || hasRequiredValue(existing))) {
                     return existing;
+                }
+                if (required) {
+                    lastInputError = "поле обязательно для заполнения";
+                    output.println("Некорректное значение: " + lastInputError + ". Попробуйте ещё раз.");
+                    continue;
                 }
                 if (List.class.isAssignableFrom(rawType)) {
                     return new ArrayList<>();
@@ -137,6 +150,40 @@ public final class EntityForm {
                 output.println("Некорректное значение: " + lastInputError + ". Попробуйте ещё раз.");
             }
         }
+    }
+
+    private boolean isRequired(Object entity, String propertyName) {
+        if (entity instanceof Horse) {
+            return "registeredName".equals(propertyName);
+        }
+        if (entity instanceof TrainingSession) {
+            return "startAt".equals(propertyName)
+                    || "endAt".equals(propertyName)
+                    || "status".equals(propertyName)
+                    || "instructor".equals(propertyName);
+        }
+        return false;
+    }
+
+    private void validateEntity(LongIdentifiable entity) throws IOException {
+        if (!(entity instanceof TrainingSession)) {
+            return;
+        }
+        TrainingSession training = (TrainingSession) entity;
+        FormProperty endAt = properties(entity.getClass()).stream()
+                .filter(property -> "endAt".equals(property.name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Не найдено поле окончания тренировки."));
+        while (training.getStartAt() == null || training.getEndAt() == null
+                || !training.getStartAt().isBefore(training.getEndAt())) {
+            output.println("Время начала должно быть раньше времени окончания.");
+            Object value = readField(endAt, entity, false);
+            writeProperty(endAt, entity, value);
+        }
+    }
+
+    private boolean hasRequiredValue(Object value) {
+        return value != null && (!(value instanceof String) || !((String) value).trim().isEmpty());
     }
 
     private Object parseValue(String text, Class<?> rawType, Type genericType)
@@ -276,14 +323,18 @@ public final class EntityForm {
         return "текст";
     }
 
-    private String fieldPromptSuffix(Class<?> rawType, boolean updating) {
+    private String fieldPromptSuffix(Class<?> rawType, boolean updating, boolean required) {
         if (updating) {
-            return " [Enter — оставить прежнее]";
+            return required
+                    ? " [обязательно; Enter — оставить прежнее, back — отмена]"
+                    : " [Enter — оставить прежнее, back — отмена]";
         }
         if (rawType == Person.class) {
-            return " [Enter — создать нового человека]";
+            return " [Enter — создать нового человека, back — отмена]";
         }
-        return " [Enter — пропустить]";
+        return required
+                ? " [обязательно; back — отмена]"
+                : " [Enter — пропустить, back — отмена]";
     }
 
     private Class<?> genericClass(Type genericType, int index) {
@@ -415,5 +466,13 @@ public final class EntityForm {
     @FunctionalInterface
     public interface EntityCreator {
         void create(LongIdentifiable entity) throws IOException;
+    }
+
+    public static final class FormCancelledException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        private FormCancelledException() {
+            super("Ввод формы отменён.");
+        }
     }
 }

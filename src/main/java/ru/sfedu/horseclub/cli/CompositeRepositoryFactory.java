@@ -27,6 +27,7 @@ public class CompositeRepositoryFactory implements CliRepositoryFactory {
     private final CliRepositoryFactory delegate;
     private final Function<String, String> configuration;
     private final Consumer<String> mongoConnectionCheck;
+    private volatile Boolean mongoAvailable;
 
     public CompositeRepositoryFactory(Function<String, String> configuration) {
         this(new DefaultCliRepositoryFactory(configuration), configuration,
@@ -59,14 +60,7 @@ public class CompositeRepositoryFactory implements CliRepositoryFactory {
 
             String mongoUri = Objects.requireNonNull(
                     configuration.apply(Constants.MONGO_URI), "MongoDB URI must not be null");
-            boolean mongoAvailable = true;
-            try {
-                mongoConnectionCheck.accept(mongoUri);
-            } catch (RepositoryException unavailable) {
-                log.warn("MongoDB unavailable; continuing without MongoDB", unavailable);
-                mongoAvailable = false;
-            }
-            if (mongoAvailable) {
+            if (isMongoAvailable(mongoUri)) {
                 additional.add(createTarget(CliProvider.MONGO, entityType, created));
             }
             return new CompositeCrudRepository<>(jdbc, xml, additional);
@@ -79,6 +73,27 @@ public class CompositeRepositoryFactory implements CliRepositoryFactory {
     @Override
     public IHistoryRepository createHistoryRepository() {
         return delegate.createHistoryRepository();
+    }
+
+    private boolean isMongoAvailable(String mongoUri) {
+        Boolean available = mongoAvailable;
+        if (available == null) {
+            synchronized (this) {
+                available = mongoAvailable;
+                if (available == null) {
+                    try {
+                        mongoConnectionCheck.accept(mongoUri);
+                        available = true;
+                    } catch (RepositoryException unavailable) {
+                        log.warn("MongoDB unavailable; continuing without MongoDB");
+                        log.debug("MongoDB availability check failed", unavailable);
+                        available = false;
+                    }
+                    mongoAvailable = available;
+                }
+            }
+        }
+        return available;
     }
 
     private static void checkMongoConnection(String uri) {

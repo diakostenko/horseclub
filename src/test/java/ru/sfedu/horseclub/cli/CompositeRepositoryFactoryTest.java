@@ -25,8 +25,11 @@ public class CompositeRepositoryFactoryTest {
         CompositeRepositoryFactory factory = factory(providers, checkedUris::add);
 
         ICrudRepository<TestEntity> repository = factory.create(CliProvider.CSV, TestEntity.class);
+        factory.create(CliProvider.CSV, TestEntity.class);
 
-        assertEquals(Arrays.asList(CliProvider.JDBC, CliProvider.XML, CliProvider.CSV, CliProvider.MONGO), providers);
+        assertEquals(Arrays.asList(
+                CliProvider.JDBC, CliProvider.XML, CliProvider.CSV, CliProvider.MONGO,
+                CliProvider.JDBC, CliProvider.XML, CliProvider.CSV, CliProvider.MONGO), providers);
         assertEquals(Arrays.asList("mongodb://localhost:27017/?serverSelectionTimeoutMS=2000"), checkedUris);
         assertTrue(repository instanceof CompositeCrudRepository);
     }
@@ -34,13 +37,19 @@ public class CompositeRepositoryFactoryTest {
     @Test
     public void continuesWithoutMongoWhenConnectionCheckFails() {
         List<CliProvider> providers = new ArrayList<>();
+        List<String> checkedUris = new ArrayList<>();
         CompositeRepositoryFactory factory = factory(providers, uri -> {
+            checkedUris.add(uri);
             throw new RepositoryException("MongoDB is unavailable");
         });
 
         ICrudRepository<TestEntity> repository = factory.create(CliProvider.CSV, TestEntity.class);
+        factory.create(CliProvider.CSV, TestEntity.class);
 
-        assertEquals(Arrays.asList(CliProvider.JDBC, CliProvider.XML, CliProvider.CSV), providers);
+        assertEquals(Arrays.asList(
+                CliProvider.JDBC, CliProvider.XML, CliProvider.CSV,
+                CliProvider.JDBC, CliProvider.XML, CliProvider.CSV), providers);
+        assertEquals(Arrays.asList("mongodb://localhost:27017/?serverSelectionTimeoutMS=2000"), checkedUris);
         assertTrue(repository instanceof CompositeCrudRepository);
     }
 

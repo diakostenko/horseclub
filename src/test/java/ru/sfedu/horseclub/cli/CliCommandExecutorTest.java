@@ -61,9 +61,21 @@ public class CliCommandExecutorTest {
         assertTrue(repositories.history.contents.stream()
                 .allMatch(content -> content.getStatus() == HistoryStatus.SUCCESS));
         HistoryContent delete = repositories.history.contents.get(4);
+        assertEquals("CSV", repositories.history.contents.get(0).getObject().get("provider"));
         assertEquals("Horse", delete.getClassName());
         assertEquals("deleteById", delete.getMethodName());
         assertEquals("Comet II", ((java.util.Map<?, ?>) delete.getObject().get("entityState")).get("registeredName"));
+    }
+
+    @Test
+    public void historyIdentifiesCompositeStorageInsteadOfCsvOnly() throws IOException {
+        TestRepositoryFactory delegate = new TestRepositoryFactory(new TestRepository());
+        CompositeRepositoryFactory repositories = new CompositeRepositoryFactory(
+                delegate, ignored -> "mongodb://localhost:27017", uri -> { });
+
+        new CliCommandExecutor(repositories).execute(new String[]{"csv", "Horse", "read-all"});
+
+        assertEquals("COMPOSITE", delegate.history.contents.get(0).getObject().get("provider"));
     }
 
     @Test

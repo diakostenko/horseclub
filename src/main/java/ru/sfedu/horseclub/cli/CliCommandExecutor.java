@@ -397,7 +397,8 @@ public class CliCommandExecutor {
             if (command == null) {
                 snapshot.put("arguments", context.getRawArguments());
             } else {
-                snapshot.put("provider", command.getProvider().name());
+                snapshot.put("provider", repositories instanceof CompositeRepositoryFactory
+                        ? "COMPOSITE" : command.getProvider().name());
                 snapshot.put("entity", command.getEntity());
                 snapshot.put("operation", command.getOperation().name());
                 snapshot.put("id", command.getId());
@@ -428,7 +429,8 @@ public class CliCommandExecutor {
             log.debug("recordHistory[1]: entity={} method={} status={}",
                     content.getClassName(), content.getMethodName(), content.getStatus());
         } catch (RuntimeException historyFailure) {
-            log.error("recordHistory[2]: cannot save CLI history", historyFailure);
+            log.warn("Не удалось сохранить историю команды; результат основной операции сохранён.");
+            log.debug("recordHistory[2]: cannot save CLI history", historyFailure);
             if (operationFailure != null) {
                 operationFailure.addSuppressed(historyFailure);
             }

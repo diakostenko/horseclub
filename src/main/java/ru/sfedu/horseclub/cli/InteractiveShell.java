@@ -60,19 +60,19 @@ public final class InteractiveShell {
                     "Вернуться на предыдущий уровень меню.", "нет", "back"),
             new CommandDefinition("crud-create", "create", "Создать",
                     "Создать объект выбранной сущности; ID назначается автоматически.",
-                    "Значения полей сущности", "create → заполнить поля"),
+                    "Значения полей сущности", "1 → заполнить поля"),
             new CommandDefinition("crud-read-all", "read-all", "Показать все",
                     "Показать все объекты выбранной сущности.",
-                    "Параметры не требуются", "read-all"),
+                    "Параметры не требуются", "2"),
             new CommandDefinition("crud-read-by-id", "read-by-id", "Найти по ID",
                     "Найти объект выбранной сущности; для отсутствующего ID вернётся ошибка.",
-                    "ID объекта", "read-by-id 12"),
+                    "ID объекта", "3 → ввести 12"),
             new CommandDefinition("crud-update", "update", "Изменить по ID",
                     "Изменить поля объекта; пустой ввод сохраняет прежнее значение.",
-                    "ID объекта и новые значения полей", "update 12 → Enter или новое значение"),
+                    "ID объекта и новые значения полей", "4 → ввести 12, затем Enter или новое значение"),
             new CommandDefinition("crud-delete", "delete-by-id", "Удалить по ID",
                     "Удалить объект выбранной сущности после подтверждения.",
-                    "ID объекта и подтверждение", "delete-by-id 12"));
+                    "ID объекта и подтверждение", "5 → ввести 12 и подтвердить"));
     private static final List<CommandDefinition> CRUD_OPERATIONS = Collections.unmodifiableList(
             Arrays.asList(BUILT_IN_COMMANDS.get(3), BUILT_IN_COMMANDS.get(4), BUILT_IN_COMMANDS.get(5),
                     BUILT_IN_COMMANDS.get(6), BUILT_IN_COMMANDS.get(7)));
@@ -464,19 +464,27 @@ public final class InteractiveShell {
     }
 
     private void createEntity(Class<? extends LongIdentifiable> entityType) throws IOException {
-        LongIdentifiable entity = createWithForm(entityType);
-        executeEntityAndPrint(entityType, "create", entity);
+        try {
+            LongIdentifiable entity = createWithForm(entityType);
+            executeEntityAndPrint(entityType, "create", entity);
+        } catch (EntityForm.FormCancelledException cancelled) {
+            output.println("Ввод отменён.");
+        }
     }
 
     private void updateEntity(Class<? extends LongIdentifiable> entityType) throws IOException {
-        long id = promptId("ID изменяемого объекта");
-        LongIdentifiable current = readEntity(entityType, id);
-        if (current == null) {
-            executeEntityAndPrint(entityType, "update", newEntityWithId(entityType, id));
-            return;
+        try {
+            long id = promptId("ID изменяемого объекта");
+            LongIdentifiable current = readEntity(entityType, id);
+            if (current == null) {
+                executeEntityAndPrint(entityType, "update", newEntityWithId(entityType, id));
+                return;
+            }
+            LongIdentifiable updated = updateWithForm(entityType, current);
+            executeEntityAndPrint(entityType, "update", updated);
+        } catch (EntityForm.FormCancelledException cancelled) {
+            output.println("Ввод отменён.");
         }
-        LongIdentifiable updated = updateWithForm(entityType, current);
-        executeEntityAndPrint(entityType, "update", updated);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -560,7 +568,7 @@ public final class InteractiveShell {
         String end = promptDate("Дата окончания");
         String sessions = promptPositiveInteger("Количество занятий");
         String method = promptEnum("Способ оплаты", PaymentMethod.values());
-        executeAndPrint("Subscription", "buy-subscription", paymentId, subscriptionId, clientId, priceId,
+        executeAndPrint("Subscription", "buy-subscription", subscriptionId, paymentId, clientId, priceId,
                 start, end, sessions, method);
     }
 
@@ -848,11 +856,11 @@ public final class InteractiveShell {
         List<MenuSection> catalog = new ArrayList<>();
         catalog.add(section(1, "Записаться на тренировку",
                 command("book-individual", "book", "Индивидуальная запись",
-                        "Записать клиента на тренировку.",
-                        "ID записи, ID клиента, ID тренировки", "100, 12, 42"),
+                        "Записать клиента на тренировку; ID записи назначается автоматически.",
+                        "ID клиента, ID тренировки", "12, 42"),
                 command("book-group", "book-group", "Запись на групповую тренировку",
-                        "Записать клиента на групповую тренировку.",
-                        "ID записи, ID клиента, ID тренировки", "101, 12, 42"),
+                        "Записать клиента на групповую тренировку; ID записи назначается автоматически.",
+                        "ID клиента, ID тренировки", "12, 42"),
                 command("instructor-availability", "instructor-available", "Проверить инструктора",
                         "Проверить доступность инструктора на интервал времени.",
                         "ID инструктора, начало и конец (yyyy-MM-ddTHH:mm)",
@@ -876,29 +884,29 @@ public final class InteractiveShell {
                         "ID записи, причина (необязательно)", "100, Изменились планы")));
         catalog.add(section(4, "Оплата",
                 command("pay-training", "pay-training", "Оплатить тренировку",
-                        "Оплатить тренировку по записи и позиции прайса.",
-                        "ID платежа, ID записи, ID позиции прайса, способ оплаты",
-                        "200, 100, 501, cash"),
+                        "Оплатить тренировку; ID платежа назначается автоматически.",
+                        "ID записи, ID позиции прайса, способ оплаты",
+                        "100, 501, cash"),
                 command("buy-subscription", "buy-subscription", "Купить абонемент",
-                        "Создать и оплатить абонемент.",
-                        "ID платежа, ID абонемента, ID клиента, ID позиции прайса, "
-                                + "начало, конец, число занятий, способ оплаты",
-                        "201, 202, 12, 502, 2026-06-15, 2026-07-15, 8, online"),
+                        "Создать и оплатить абонемент; ID абонемента, затем ID платежа, назначаются автоматически.",
+                        "ID клиента, ID позиции прайса, начало, конец, число занятий, способ оплаты",
+                        "12, 502, 2026-06-15, 2026-07-15, 8, online"),
                 crudCommand("manage-price-list", "price-items", "Управлять прайсом",
                         "Позиции прайса нужны для оплаты тренировок и абонементов.")));
         catalog.add(section(5, "Дополнительные услуги",
                 command("rent-horse", "rent-horse", "Арендовать лошадь",
-                        "Оформить аренду лошади.",
-                        "ID аренды, ID клиента, ID лошади, начало и конец (yyyy-MM-ddTHH:mm)",
-                        "300, 12, 21, 2026-06-15T10:00, 2026-06-15T11:00"),
+                        "Оформить аренду лошади; ID аренды назначается автоматически.",
+                        "ID клиента, ID лошади, начало и конец (yyyy-MM-ddTHH:mm)",
+                        "12, 21, 2026-06-15T10:00, 2026-06-15T11:00"),
                 command("rent-equipment", "rent-equipment", "Арендовать снаряжение",
-                        "Оформить аренду снаряжения.",
-                        "ID аренды, ID клиента, ID снаряжения, начало и конец (yyyy-MM-ddTHH:mm)",
-                        "301, 12, 31, 2026-06-15T10:00, 2026-06-15T11:00"),
+                        "Оформить аренду снаряжения; ID аренды назначается автоматически.",
+                        "ID клиента, ID снаряжения, начало и конец (yyyy-MM-ddTHH:mm)",
+                        "12, 31, 2026-06-15T10:00, 2026-06-15T11:00"),
                 command("register-competition", "register-competition", "Записаться на соревнование",
-                        "Зарегистрировать клиента и, при необходимости, лошадь на соревнование.",
-                        "ID регистрации, ID соревнования, ID клиента, ID лошади (необязательно), категория",
-                        "400, 61, 12, 21, Dressage"),
+                        "Зарегистрировать клиента и, при необходимости, лошадь на соревнование; "
+                                + "ID регистрации назначается автоматически.",
+                        "ID соревнования, ID клиента, ID лошади (необязательно), категория",
+                        "61, 12, 21, Dressage"),
                 crudCommand("manage-competitions", "competitions", "Управлять соревнованиями",
                         "Сначала создайте соревнование, чтобы на него можно было зарегистрироваться.")));
         catalog.add(section(6, "Лошади и уход",

@@ -20,7 +20,7 @@ final class MongoCalls {
         try {
             return call.get();
         } catch (MongoException e) {
-            log.error("execute[1]: {}: {}", errorMessage, e.getMessage());
+            log.debug("execute[1]: {}", errorMessage, e);
             throw new RepositoryException(errorMessage, e);
         }
     }

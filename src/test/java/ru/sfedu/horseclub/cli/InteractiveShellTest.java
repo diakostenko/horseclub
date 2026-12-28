@@ -6,6 +6,8 @@ import ru.sfedu.horseclub.api.IHistoryRepository;
 import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.history.HistoryContent;
 import ru.sfedu.horseclub.model.people.Person;
+import ru.sfedu.horseclub.model.lessons.Subscription;
+import ru.sfedu.horseclub.model.services.Payment;
 
 import java.io.PrintWriter;
 import java.io.StringReader;
@@ -34,13 +36,20 @@ public class InteractiveShellTest {
 
     @Test
     public void helpByCommandNameAndNumberShowsCommandDetails() {
-        String output = run("help book\nhelp 1.1\nhelp create\nexit\n");
+        String output = run("help book\nhelp 1.1\nhelp create\nhelp read-all\n"
+                + "help read-by-id\nhelp buy-subscription\nexit\n");
 
         assertTrue(output.contains("Команда: book"));
         assertTrue(output.contains("Номер: 1.1"));
-        assertTrue(output.contains("Параметры: ID записи, ID клиента, ID тренировки"));
-        assertTrue(output.contains("Пример: 100, 12, 42"));
+        assertTrue(output.contains("Параметры: ID клиента, ID тренировки"));
+        assertTrue(output.contains("Пример: 12, 42"));
         assertTrue(output.contains("ID назначается автоматически"));
+        assertTrue(output.contains("Пример: 2"));
+        assertTrue(output.contains("Пример: 3 → ввести 12"));
+        assertTrue(output.contains("Параметры: ID клиента, ID позиции прайса, начало, конец, "
+                + "число занятий, способ оплаты"));
+        assertTrue(output.contains("ID абонемента, затем ID платежа, назначаются автоматически."));
+        assertFalse(output.contains("ID платежа"));
     }
 
     @Test
@@ -104,6 +113,43 @@ public class InteractiveShellTest {
         assertEquals("Alice", people.get(0).getFirstName());
         assertTrue(captured.toString().contains("\"firstName\" : \"Alice\""));
         assertTrue(captured.toString().contains("\"id\" : 1"));
+    }
+
+    @Test
+    public void backCancelsEntityFormWithoutCreatingTheEntity() {
+        MemoryFactory repositories = new MemoryFactory();
+        CliCommandExecutor executor = new CliCommandExecutor(repositories);
+        StringWriter captured = new StringWriter();
+        InteractiveShell shell = new InteractiveShell(new StringReader("6\n1\n1\nback\nback\nback\nexit\n"),
+                new PrintWriter(captured), executor, repositories, CliProvider.CSV);
+
+        shell.run();
+
+        assertTrue(repositories.repository(ru.sfedu.horseclub.model.horses.Horse.class).readAll().isEmpty());
+        assertTrue(captured.toString().contains("Ввод отменён."));
+        assertFalse(captured.toString().contains("\"registeredName\" : \"back\""));
+    }
+
+    @Test
+    public void subscriptionMenuPassesSubscriptionIdBeforePaymentId() {
+        MemoryFactory repositories = new MemoryFactory();
+        Payment payment = new Payment();
+        payment.setId(7L);
+        repositories.repository(Payment.class).create(payment);
+        Subscription subscription = new Subscription();
+        subscription.setId(2L);
+        repositories.repository(Subscription.class).create(subscription);
+        RecordingExecutor executor = new RecordingExecutor(repositories);
+        String script = "4\n2\n31\n52\n2027-01-01\n2027-02-01\n5\n1\nback\nexit\n";
+        InteractiveShell shell = new InteractiveShell(new StringReader(script), new PrintWriter(new StringWriter()),
+                executor, repositories, CliProvider.CSV);
+
+        shell.run();
+
+        assertEquals("Subscription", executor.arguments[1]);
+        assertEquals("buy-subscription", executor.arguments[2]);
+        assertEquals("3", executor.arguments[3]);
+        assertEquals("8", executor.arguments[4]);
     }
 
     @Test
@@ -185,6 +231,20 @@ public class InteractiveShellTest {
         @Override
         public IHistoryRepository createHistoryRepository() {
             return history;
+        }
+    }
+
+    private static final class RecordingExecutor extends CliCommandExecutor {
+        private String[] arguments;
+
+        private RecordingExecutor(CliRepositoryFactory repositories) {
+            super(repositories);
+        }
+
+        @Override
+        public Object execute(String[] arguments) {
+            this.arguments = arguments.clone();
+            return "captured";
         }
     }
 

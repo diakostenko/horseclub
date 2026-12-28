@@ -79,6 +79,43 @@ public class CompositeCrudRepositoryTest {
     }
 
     @Test
+    public void updateCreatesEntityInARepositoryWhereItIsMissing() {
+        List<String> operations = new ArrayList<>();
+        MemoryRepository jdbc = seeded("jdbc", operations);
+        MemoryRepository xml = seeded("xml", operations);
+        MemoryRepository csv = seeded("csv", operations);
+        MemoryRepository mongo = new MemoryRepository("mongo", operations);
+        CompositeCrudRepository<TestEntity> repository = composite(jdbc, xml, csv, mongo);
+
+        assertTrue(repository.update(new TestEntity(3L, "Updated")));
+
+        assertEquals("Updated", jdbc.entities.get(3L).value);
+        assertEquals("Updated", xml.entities.get(3L).value);
+        assertEquals("Updated", csv.entities.get(3L).value);
+        assertEquals("Updated", mongo.entities.get(3L).value);
+    }
+
+    @Test
+    public void updateRollsBackRepositoriesCreatedForMissingDataWhenLaterUpdateFails() {
+        List<String> operations = new ArrayList<>();
+        MemoryRepository jdbc = seeded("jdbc", operations);
+        MemoryRepository xml = seeded("xml", operations);
+        MemoryRepository csv = new MemoryRepository("csv", operations);
+        MemoryRepository mongo = seeded("mongo", operations);
+        RepositoryException failure = new RepositoryException("Mongo update failed");
+        mongo.updateFailure = failure;
+        CompositeCrudRepository<TestEntity> repository = composite(jdbc, xml, csv, mongo);
+
+        assertSame(failure, assertThrows(RepositoryException.class,
+                () -> repository.update(new TestEntity(3L, "Updated"))));
+
+        assertFalse(csv.entities.containsKey(3L));
+        assertEquals("Original", jdbc.entities.get(3L).value);
+        assertEquals("Original", xml.entities.get(3L).value);
+        assertEquals("Original", mongo.entities.get(3L).value);
+    }
+
+    @Test
     public void deleteDoesNotTouchOtherRepositoriesWhenJdbcRejectsIt() {
         List<String> operations = new ArrayList<>();
         MemoryRepository jdbc = seeded("jdbc", operations);
@@ -91,10 +128,44 @@ public class CompositeCrudRepositoryTest {
 
         assertSame(failure, assertThrows(RepositoryException.class, () -> repository.deleteById(3L)));
 
-        assertEquals(Arrays.asList("jdbc.read", "xml.read", "csv.read", "mongo.read", "jdbc.delete"), operations);
+        assertEquals(Arrays.asList("xml.read", "jdbc.read", "csv.read", "mongo.read", "jdbc.delete"), operations);
         assertEquals("Original", xml.entities.get(3L).value);
         assertEquals("Original", csv.entities.get(3L).value);
         assertEquals("Original", mongo.entities.get(3L).value);
+    }
+
+    @Test
+    public void deleteSkipsRepositoriesWithoutTheXmlBackedEntity() {
+        List<String> operations = new ArrayList<>();
+        MemoryRepository jdbc = seeded("jdbc", operations);
+        MemoryRepository xml = seeded("xml", operations);
+        MemoryRepository csv = new MemoryRepository("csv", operations);
+        MemoryRepository mongo = new MemoryRepository("mongo", operations);
+        CompositeCrudRepository<TestEntity> repository = composite(jdbc, xml, csv, mongo);
+
+        assertTrue(repository.deleteById(3L));
+
+        assertFalse(jdbc.entities.containsKey(3L));
+        assertFalse(xml.entities.containsKey(3L));
+        assertTrue(csv.entities.isEmpty());
+        assertTrue(mongo.entities.isEmpty());
+        assertFalse(operations.contains("csv.delete"));
+        assertFalse(operations.contains("mongo.delete"));
+    }
+
+    @Test
+    public void updateAndDeleteRequireTheEntityInXml() {
+        List<String> operations = new ArrayList<>();
+        MemoryRepository jdbc = seeded("jdbc", operations);
+        MemoryRepository xml = new MemoryRepository("xml", operations);
+        CompositeCrudRepository<TestEntity> repository = composite(
+                jdbc, xml, new MemoryRepository("csv", operations), new MemoryRepository("mongo", operations));
+
+        assertFalse(repository.update(new TestEntity(3L, "Updated")));
+        assertFalse(repository.deleteById(3L));
+        assertEquals("Original", jdbc.entities.get(3L).value);
+        assertFalse(operations.contains("jdbc.update"));
+        assertFalse(operations.contains("jdbc.delete"));
     }
 
     @Test

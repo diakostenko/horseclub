@@ -10,7 +10,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 public class CompositeCrudRepository<T extends LongIdentifiable> implements ICrudRepository<T> {
-    private final ICrudRepository<T> jdbcRepository;
     private final ICrudRepository<T> xmlRepository;
     private final List<ICrudRepository<T>> repositories;
 
@@ -18,12 +17,12 @@ public class CompositeCrudRepository<T extends LongIdentifiable> implements ICru
             ICrudRepository<T> jdbcRepository,
             ICrudRepository<T> xmlRepository,
             List<ICrudRepository<T>> additionalRepositories) {
-        this.jdbcRepository = Objects.requireNonNull(jdbcRepository, "jdbcRepository must not be null");
+        Objects.requireNonNull(jdbcRepository, "jdbcRepository must not be null");
         this.xmlRepository = Objects.requireNonNull(xmlRepository, "xmlRepository must not be null");
         Objects.requireNonNull(additionalRepositories, "additionalRepositories must not be null");
 
         List<ICrudRepository<T>> targets = new ArrayList<>();
-        targets.add(this.jdbcRepository);
+        targets.add(jdbcRepository);
         targets.add(this.xmlRepository);
         for (ICrudRepository<T> repository : additionalRepositories) {
             targets.add(Objects.requireNonNull(repository, "repository must not be null"));
@@ -61,30 +60,39 @@ public class CompositeCrudRepository<T extends LongIdentifiable> implements ICru
     public boolean update(T entity) {
         Objects.requireNonNull(entity, "entity must not be null");
         Long id = Objects.requireNonNull(entity.getId(), "entity id must not be null");
+        Optional<T> xmlEntity = xmlRepository.readById(id);
+        if (!xmlEntity.isPresent()) {
+            return false;
+        }
+
         List<T> previousValues = new ArrayList<>(repositories.size());
         for (ICrudRepository<T> repository : repositories) {
-            Optional<T> previous = repository.readById(id);
-            if (!previous.isPresent()) {
-                return false;
-            }
-            previousValues.add(previous.get());
+            Optional<T> previous = repository == xmlRepository ? xmlEntity : repository.readById(id);
+            previousValues.add(previous.orElse(null));
         }
 
         List<Integer> attempted = new ArrayList<>();
         for (int i = 0; i < repositories.size(); i++) {
-            attempted.add(i);
-            boolean updated;
+            RuntimeException failure = null;
             try {
-                updated = repositories.get(i).update(entity);
-            } catch (RuntimeException failure) {
-                restore(attempted, previousValues, failure);
-                throw failure;
+                T previous = previousValues.get(i);
+                if (previous == null) {
+                    repositories.get(i).create(entity);
+                } else if (!repositories.get(i).update(entity)) {
+                    failure = new RepositoryException(
+                            "Update failed for entity id=" + id + " in a composite repository");
+                } else {
+                    attempted.add(i);
+                }
+                if (previous == null) {
+                    attempted.add(i);
+                }
+            } catch (RuntimeException operationFailure) {
+                restore(attempted, previousValues, id, operationFailure);
+                throw operationFailure;
             }
-            if (!updated) {
-                attempted.remove(attempted.size() - 1);
-                RepositoryException failure =
-                        new RepositoryException("Update failed for entity id=" + id + " in a composite repository");
-                restore(attempted, previousValues, failure);
+            if (failure != null) {
+                restore(attempted, previousValues, id, failure);
                 if (failure.getSuppressed().length > 0) {
                     throw failure;
                 }
@@ -97,36 +105,36 @@ public class CompositeCrudRepository<T extends LongIdentifiable> implements ICru
     @Override
     public boolean deleteById(Long id) {
         Objects.requireNonNull(id, "id must not be null");
+        Optional<T> xmlEntity = xmlRepository.readById(id);
+        if (!xmlEntity.isPresent()) {
+            return false;
+        }
+
         List<T> previousValues = new ArrayList<>(repositories.size());
         for (ICrudRepository<T> repository : repositories) {
-            Optional<T> previous = repository.readById(id);
-            if (!previous.isPresent()) {
-                return false;
-            }
-            previousValues.add(previous.get());
+            Optional<T> previous = repository == xmlRepository ? xmlEntity : repository.readById(id);
+            previousValues.add(previous.orElse(null));
         }
 
         List<Integer> attempted = new ArrayList<>();
-        boolean jdbcDeleted = jdbcRepository.deleteById(id);
-        if (!jdbcDeleted) {
-            return false;
-        }
-        attempted.add(0);
-
-        for (int i = 1; i < repositories.size(); i++) {
-            attempted.add(i);
-            boolean deleted;
-            try {
-                deleted = repositories.get(i).deleteById(id);
-            } catch (RuntimeException failure) {
-                restore(attempted, previousValues, failure);
-                throw failure;
+        for (int i = 0; i < repositories.size(); i++) {
+            if (previousValues.get(i) == null) {
+                continue;
             }
-            if (!deleted) {
-                attempted.remove(attempted.size() - 1);
-                RepositoryException failure =
-                        new RepositoryException("Delete failed for entity id=" + id + " in a composite repository");
-                restore(attempted, previousValues, failure);
+            RuntimeException failure = null;
+            try {
+                if (!repositories.get(i).deleteById(id)) {
+                    failure = new RepositoryException(
+                            "Delete failed for entity id=" + id + " in a composite repository");
+                } else {
+                    attempted.add(i);
+                }
+            } catch (RuntimeException operationFailure) {
+                restore(attempted, previousValues, id, operationFailure);
+                throw operationFailure;
+            }
+            if (failure != null) {
+                restore(attempted, previousValues, id, failure);
                 if (failure.getSuppressed().length > 0) {
                     throw failure;
                 }
@@ -168,13 +176,18 @@ public class CompositeCrudRepository<T extends LongIdentifiable> implements ICru
         }
     }
 
-    private void restore(List<Integer> attempted, List<T> previousValues, RuntimeException failure) {
+    private void restore(List<Integer> attempted, List<T> previousValues, Long id, RuntimeException failure) {
         for (int i = attempted.size() - 1; i >= 0; i--) {
             int repositoryIndex = attempted.get(i);
             try {
                 ICrudRepository<T> repository = repositories.get(repositoryIndex);
                 T previous = previousValues.get(repositoryIndex);
-                if (!repository.update(previous)) {
+                if (previous == null) {
+                    if (!repository.deleteById(id)) {
+                        failure.addSuppressed(new RepositoryException(
+                                "Update rollback did not remove entity id=" + id + " created in a missing store"));
+                    }
+                } else if (!repository.update(previous)) {
                     repository.create(previous);
                 }
             } catch (RuntimeException rollbackFailure) {
