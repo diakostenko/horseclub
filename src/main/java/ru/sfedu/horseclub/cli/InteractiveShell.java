@@ -41,7 +41,6 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -60,7 +59,7 @@ public final class InteractiveShell {
                     "Вернуться на предыдущий уровень меню.", "нет", "back"),
             new CommandDefinition("crud-create", "create", "Создать",
                     "Создать объект выбранной сущности; ID назначается автоматически.",
-                    "Значения полей сущности", "1 (создать) → заполнить поля"),
+                    "Значения полей сущности", "1 → заполнить поля"),
             new CommandDefinition("crud-read-all", "read-all", "Показать все",
                     "Показать все объекты выбранной сущности.",
                     "Параметры не требуются", "2"),
