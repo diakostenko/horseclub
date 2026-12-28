@@ -1,6 +1,7 @@
 package ru.sfedu.horseclub.cli;
 
 import org.junit.Test;
+import ru.sfedu.horseclub.model.horses.Horse;
 
 import java.nio.file.Paths;
 
@@ -27,6 +28,28 @@ public class CliCommandParserTest {
 
         CliCommand readAll = parser.parse(new String[]{"mongo", "horse", "read-all"});
         assertEquals(CliOperation.READ_ALL, readAll.getOperation());
+    }
+
+    @Test
+    public void parsesReadyEntityForCreateOrUpdate() {
+        Horse horse = new Horse();
+        horse.setId(7L);
+
+        CliCommand command = parser.parseWithEntity(
+                new String[]{"csv", "Horse", "update"}, horse);
+
+        assertEquals(CliOperation.UPDATE, command.getOperation());
+        assertEquals(horse, command.getInputEntity());
+        assertNull(command.getJsonFile());
+    }
+
+    @Test
+    public void rejectsReadyEntityForUnsupportedOperation() {
+        Horse horse = new Horse();
+        horse.setId(7L);
+
+        assertThrows(CliUsageException.class,
+                () -> parser.parseWithEntity(new String[]{"csv", "Horse", "read-all"}, horse));
     }
 
     @Test(expected = IllegalArgumentException.class)

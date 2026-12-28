@@ -81,7 +81,7 @@ public class CliIntegrationTest {
             }
 
             runSuccessfully(client, provider, "delete-by-id", Long.toString(id));
-            runSuccessfully(client, provider, "read-by-id", Long.toString(id));
+            runFails(client, provider, "read-by-id", Long.toString(id));
             try (ICrudRepository<Horse> repository = repositories.create(provider, Horse.class)) {
                 assertFalse(repository.readById(id).isPresent());
             }
@@ -90,7 +90,8 @@ public class CliIntegrationTest {
         try (IHistoryRepository history = repositories.createHistoryRepository()) {
             List<HistoryContent> entries = history.getByClassName(Horse.class.getSimpleName());
             assertEquals(24, entries.size());
-            assertTrue(entries.stream().allMatch(entry -> entry.getStatus() == HistoryStatus.SUCCESS));
+            assertEquals(20, entries.stream().filter(entry -> entry.getStatus() == HistoryStatus.SUCCESS).count());
+            assertEquals(4, entries.stream().filter(entry -> entry.getStatus() == HistoryStatus.FAULT).count());
             assertVisibleReads(history, originalNames.values(), updatedNames.values());
             assertDeleteSnapshots(history, updatedNames.values());
         }
@@ -104,6 +105,16 @@ public class CliIntegrationTest {
         arguments.addAll(List.of(data));
         assertEquals("CLI command failed: " + arguments,
                 HorseClubClient.EXIT_SUCCESS, client.run(arguments.toArray(new String[0])));
+    }
+
+    private void runFails(HorseClubClient client, CliProvider provider, String operation, String... data) {
+        List<String> arguments = new ArrayList<>();
+        arguments.add(provider.name());
+        arguments.add("Horse");
+        arguments.add(operation);
+        arguments.addAll(List.of(data));
+        assertEquals("Missing entity should fail: " + arguments,
+                HorseClubClient.EXIT_FAILURE, client.run(arguments.toArray(new String[0])));
     }
 
     private void writeHorse(Path jsonFile, long id, String registeredName) throws IOException {

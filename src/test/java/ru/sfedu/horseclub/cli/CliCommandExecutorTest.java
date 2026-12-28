@@ -38,12 +38,16 @@ public class CliCommandExecutorTest {
         Path jsonFile = temporaryFolder.getRoot().toPath().resolve("horse.json");
 
         Files.writeString(jsonFile, "{\"id\":7,\"registeredName\":\"Comet\"}");
-        executor.execute(new String[]{"csv", "horse", "create", jsonFile.toString()});
+        Object createResult = executor.execute(new String[]{"csv", "horse", "create", jsonFile.toString()});
+        assertTrue(createResult instanceof Horse);
         assertEquals("Comet", ((Horse) repository.readById(7L).orElseThrow()).getRegisteredName());
         assertEquals(1, repository.closeCount);
 
-        executor.execute(new String[]{"csv", "Horse", "read-by-id", "7"});
-        executor.execute(new String[]{"csv", "Horse", "read-all"});
+        Object readByIdResult = executor.execute(new String[]{"csv", "Horse", "read-by-id", "7"});
+        Object readAllResult = executor.execute(new String[]{"csv", "Horse", "read-all"});
+        assertTrue(readByIdResult instanceof Horse);
+        assertTrue(readAllResult instanceof List<?>);
+        assertEquals(1, ((List<?>) readAllResult).size());
         assertEquals(3, repository.closeCount);
 
         Files.writeString(jsonFile, "{\"id\":7,\"registeredName\":\"Comet II\"}");
@@ -60,6 +64,61 @@ public class CliCommandExecutorTest {
         assertEquals("Horse", delete.getClassName());
         assertEquals("deleteById", delete.getMethodName());
         assertEquals("Comet II", ((java.util.Map<?, ?>) delete.getObject().get("entityState")).get("registeredName"));
+    }
+
+    @Test
+    public void executesCreateWithReadyEntityAndReturnsResult() throws IOException {
+        TestRepository repository = new TestRepository();
+        TestRepositoryFactory repositories = new TestRepositoryFactory(repository);
+        CliCommandExecutor executor = new CliCommandExecutor(repositories);
+        Horse horse = new Horse();
+        horse.setId(8L);
+        horse.setRegisteredName("Comet");
+
+        Object result = executor.execute(new String[]{"csv", "Horse", "create"}, horse);
+
+        assertSame(horse, result);
+        assertSame(horse, repository.readById(8L).orElseThrow());
+        assertEquals(HistoryStatus.SUCCESS, repositories.history.contents.get(0).getStatus());
+    }
+
+    @Test
+    public void rejectsWrongReadyEntityTypeAndRecordsFault() {
+        TestRepositoryFactory repositories = new TestRepositoryFactory(new TestRepository());
+        Horse horse = new Horse();
+        horse.setId(8L);
+
+        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                () -> new CliCommandExecutor(repositories)
+                        .execute(new String[]{"csv", "Person", "create"}, horse));
+
+        assertTrue(failure.getMessage().contains("Input entity must be Person"));
+        assertEquals(HistoryStatus.FAULT, repositories.history.contents.get(0).getStatus());
+    }
+
+    @Test
+    public void missingReadUpdateAndDeleteAreRecordedAsFaults() throws IOException {
+        TestRepositoryFactory repositories = new TestRepositoryFactory(new TestRepository());
+        CliCommandExecutor executor = new CliCommandExecutor(repositories);
+
+        IllegalArgumentException readFailure = assertThrows(IllegalArgumentException.class,
+                () -> executor.execute(new String[]{"csv", "Horse", "read-by-id", "404"}));
+        assertTrue(readFailure.getMessage().contains("не найден"));
+        Horse missing = new Horse();
+        missing.setId(404L);
+        IllegalArgumentException updateFailure = assertThrows(IllegalArgumentException.class,
+                () -> executor.execute(new String[]{"csv", "Horse", "update"}, missing));
+        assertTrue(updateFailure.getMessage().contains("не найден"));
+        IllegalArgumentException deleteFailure = assertThrows(IllegalArgumentException.class,
+                () -> executor.execute(new String[]{"csv", "Horse", "delete-by-id", "404"}));
+        assertTrue(deleteFailure.getMessage().contains("не найден"));
+
+        assertEquals(3, repositories.history.contents.size());
+        assertTrue(repositories.history.contents.stream()
+                .allMatch(content -> content.getStatus() == HistoryStatus.FAULT));
+        assertEquals("readById", repositories.history.contents.get(0).getMethodName());
+        assertEquals("update", repositories.history.contents.get(1).getMethodName());
+        assertEquals("deleteById", repositories.history.contents.get(2).getMethodName());
     }
 
     @Test

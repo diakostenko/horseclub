@@ -1,5 +1,37 @@
 package ru.sfedu.horseclub.cli;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import ru.sfedu.horseclub.api.ICrudRepository;
+import ru.sfedu.horseclub.api.IHistoryRepository;
+import ru.sfedu.horseclub.model.LongIdentifiable;
+import ru.sfedu.horseclub.model.horses.Horse;
+import ru.sfedu.horseclub.model.horses.HorseFeedingPlan;
+import ru.sfedu.horseclub.model.horses.HorseHealthRecord;
+import ru.sfedu.horseclub.model.horses.Stall;
+import ru.sfedu.horseclub.model.lessons.Arena;
+import ru.sfedu.horseclub.model.lessons.ArenaSchedule;
+import ru.sfedu.horseclub.model.lessons.Booking;
+import ru.sfedu.horseclub.model.lessons.Subscription;
+import ru.sfedu.horseclub.model.lessons.TrainingSession;
+import ru.sfedu.horseclub.model.lessons.TrainingType;
+import ru.sfedu.horseclub.model.people.Client;
+import ru.sfedu.horseclub.model.people.Employee;
+import ru.sfedu.horseclub.model.people.EmployeeMeal;
+import ru.sfedu.horseclub.model.people.InsurancePolicy;
+import ru.sfedu.horseclub.model.people.Instructor;
+import ru.sfedu.horseclub.model.people.Person;
+import ru.sfedu.horseclub.model.people.ResponsiblePerson;
+import ru.sfedu.horseclub.model.services.Competition;
+import ru.sfedu.horseclub.model.services.CompetitionRegistration;
+import ru.sfedu.horseclub.model.services.Payment;
+import ru.sfedu.horseclub.model.services.PaymentMethod;
+import ru.sfedu.horseclub.model.services.PriceItem;
+import ru.sfedu.horseclub.model.services.Rental;
+import ru.sfedu.horseclub.model.tack.Equipment;
+import ru.sfedu.horseclub.utils.ConfigurationUtilBase;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -7,6 +39,9 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -22,23 +57,74 @@ public final class InteractiveShell {
             new CommandDefinition("exit", "exit", "Выход",
                     "Завершить работу приложения.", "нет", "exit"),
             new CommandDefinition("back", "back", "Назад",
-                    "Вернуться из раздела в главное меню.", "нет", "back"));
+                    "Вернуться на предыдущий уровень меню.", "нет", "back"),
+            new CommandDefinition("crud-create", "create", "Создать",
+                    "Создать объект выбранной сущности; ID назначается автоматически.",
+                    "Значения полей сущности", "create → заполнить поля"),
+            new CommandDefinition("crud-read-all", "read-all", "Показать все",
+                    "Показать все объекты выбранной сущности.",
+                    "Параметры не требуются", "read-all"),
+            new CommandDefinition("crud-read-by-id", "read-by-id", "Найти по ID",
+                    "Найти объект выбранной сущности; для отсутствующего ID вернётся ошибка.",
+                    "ID объекта", "read-by-id 12"),
+            new CommandDefinition("crud-update", "update", "Изменить по ID",
+                    "Изменить поля объекта; пустой ввод сохраняет прежнее значение.",
+                    "ID объекта и новые значения полей", "update 12 → Enter или новое значение"),
+            new CommandDefinition("crud-delete", "delete-by-id", "Удалить по ID",
+                    "Удалить объект выбранной сущности после подтверждения.",
+                    "ID объекта и подтверждение", "delete-by-id 12"));
+    private static final List<CommandDefinition> CRUD_OPERATIONS = Collections.unmodifiableList(
+            Arrays.asList(BUILT_IN_COMMANDS.get(3), BUILT_IN_COMMANDS.get(4), BUILT_IN_COMMANDS.get(5),
+                    BUILT_IN_COMMANDS.get(6), BUILT_IN_COMMANDS.get(7)));
 
     private final BufferedReader input;
     private final PrintWriter output;
     private final List<MenuSection> sections = createCatalog();
+    private final CliCommandExecutor executor;
+    private final CliRepositoryFactory repositories;
+    private final CliProvider provider;
+    private final ObjectMapper jsonMapper;
+    private final EntityForm entityForm;
 
     public InteractiveShell() {
         this(new InputStreamReader(System.in, StandardCharsets.UTF_8),
-                new PrintWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true));
+                new PrintWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true),
+                createRuntimeServices());
     }
 
     public InteractiveShell(Reader input, PrintWriter output) {
+        this(input, output, null);
+    }
+
+    public InteractiveShell(
+            Reader input,
+            PrintWriter output,
+            CliCommandExecutor executor,
+            CliRepositoryFactory repositories,
+            CliProvider provider) {
+        this(input, output, new RuntimeServices(
+                Objects.requireNonNull(repositories, "repository factory must not be null"),
+                Objects.requireNonNull(executor, "command executor must not be null")), provider);
+    }
+
+    private InteractiveShell(Reader input, PrintWriter output, RuntimeServices services) {
+        this(input, output, services, CliProvider.CSV);
+    }
+
+    private InteractiveShell(Reader input, PrintWriter output, RuntimeServices services, CliProvider provider) {
         Objects.requireNonNull(input, "input must not be null");
         this.input = input instanceof BufferedReader
                 ? (BufferedReader) input
                 : new BufferedReader(input);
         this.output = Objects.requireNonNull(output, "output must not be null");
+        this.executor = services == null ? null : services.executor;
+        this.repositories = services == null ? null : services.repositories;
+        this.provider = Objects.requireNonNull(provider, "provider must not be null");
+        this.jsonMapper = new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        this.entityForm = services == null ? null
+                : new EntityForm(this.input, this.output, repositories, provider, this::createNestedEntity);
     }
 
     public void run() {
@@ -116,7 +202,12 @@ public final class InteractiveShell {
                     continue;
                 }
                 CommandDefinition command = section.commands.get(commandIndex);
-                output.println("Пункт пока не реализован: " + command.title + ".");
+                if (executor == null) {
+                    throw new IllegalStateException("CLI-сервисы оболочки не настроены.");
+                }
+                if (executeCommand(command)) {
+                    return true;
+                }
             } catch (Exception e) {
                 printCommandError(e);
             }
@@ -255,6 +346,502 @@ public final class InteractiveShell {
         return message == null || message.trim().isEmpty()
                 ? exception.getClass().getSimpleName()
                 : message;
+    }
+
+    private boolean executeCommand(CommandDefinition command) throws IOException {
+        Class<? extends LongIdentifiable> entityType = entityTypeFor(command.id);
+        if (entityType != null) {
+            return manageEntity(entityType);
+        }
+        switch (command.id) {
+            case "book-individual":
+            case "book-group":
+                bookTraining(command.id.equals("book-group"));
+                return false;
+            case "instructor-availability":
+                checkAvailability(true);
+                return false;
+            case "horse-availability":
+                checkAvailability(false);
+                return false;
+            case "search-training":
+                searchTrainings();
+                return false;
+            case "reschedule-booking":
+                executeAndPrint("Booking", "reschedule",
+                        Long.toString(promptId("ID записи")),
+                        Long.toString(promptId("ID новой тренировки")));
+                return false;
+            case "cancel-booking":
+                cancelBooking();
+                return false;
+            case "pay-training":
+                payTraining();
+                return false;
+            case "buy-subscription":
+                buySubscription();
+                return false;
+            case "rent-horse":
+                rent(false);
+                return false;
+            case "rent-equipment":
+                rent(true);
+                return false;
+            case "register-competition":
+                registerCompetition();
+                return false;
+            case "history-all":
+                showHistory(HistoryFilter.ALL);
+                return false;
+            case "history-by-entity":
+                showHistory(HistoryFilter.ENTITY);
+                return false;
+            case "history-by-operation":
+                showHistory(HistoryFilter.OPERATION);
+                return false;
+            default:
+                throw new IllegalArgumentException("Для пункта не задан сценарий: " + command.title);
+        }
+    }
+
+    private boolean manageEntity(Class<? extends LongIdentifiable> entityType) throws IOException {
+        while (true) {
+            output.println();
+            output.println("=== " + entityType.getSimpleName() + " ===");
+            for (int i = 0; i < CRUD_OPERATIONS.size(); i++) {
+                output.println((i + 1) + ". " + CRUD_OPERATIONS.get(i).title);
+            }
+            output.println("Введите номер CRUD-команды, help, back или exit.");
+            output.print("> ");
+            output.flush();
+            String choice = readLine();
+            if (choice == null) {
+                return true;
+            }
+            try {
+                String normalizedChoice = choice.trim();
+                if (normalizedChoice.equalsIgnoreCase("exit")) {
+                    output.println("До свидания!");
+                    return true;
+                }
+                if (normalizedChoice.equalsIgnoreCase("back")) {
+                    return false;
+                }
+                if (handleHelp(normalizedChoice)) {
+                    continue;
+                }
+                int selected = Integer.parseInt(normalizedChoice);
+                if (selected < 1 || selected > CRUD_OPERATIONS.size()) {
+                    output.println("Выберите пункт от 1 до " + CRUD_OPERATIONS.size() + ".");
+                    continue;
+                }
+                switch (CRUD_OPERATIONS.get(selected - 1).id) {
+                    case "crud-create":
+                        createEntity(entityType);
+                        break;
+                    case "crud-read-all":
+                        executeAndPrint(entityType.getSimpleName(), "read-all");
+                        break;
+                    case "crud-read-by-id":
+                        executeAndPrint(entityType.getSimpleName(), "read-by-id",
+                                Long.toString(promptId("ID")));
+                        break;
+                    case "crud-update":
+                        updateEntity(entityType);
+                        break;
+                    case "crud-delete":
+                        deleteEntity(entityType);
+                        break;
+                    default:
+                        throw new IllegalStateException("Неизвестная CRUD-команда.");
+                }
+            } catch (NumberFormatException e) {
+                output.println("Введите номер CRUD-команды, help, back или exit.");
+            } catch (Exception e) {
+                printCommandError(e);
+            }
+        }
+    }
+
+    private void createEntity(Class<? extends LongIdentifiable> entityType) throws IOException {
+        LongIdentifiable entity = createWithForm(entityType);
+        executeEntityAndPrint(entityType, "create", entity);
+    }
+
+    private void updateEntity(Class<? extends LongIdentifiable> entityType) throws IOException {
+        long id = promptId("ID изменяемого объекта");
+        LongIdentifiable current = readEntity(entityType, id);
+        if (current == null) {
+            executeEntityAndPrint(entityType, "update", newEntityWithId(entityType, id));
+            return;
+        }
+        LongIdentifiable updated = updateWithForm(entityType, current);
+        executeEntityAndPrint(entityType, "update", updated);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private LongIdentifiable createWithForm(Class<? extends LongIdentifiable> entityType) throws IOException {
+        return entityForm.create((Class) entityType);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private LongIdentifiable updateWithForm(
+            Class<? extends LongIdentifiable> entityType,
+            LongIdentifiable entity) throws IOException {
+        return entityForm.update((Class) entityType, entity);
+    }
+
+    private void deleteEntity(Class<? extends LongIdentifiable> entityType) throws IOException {
+        long id = promptId("ID удаляемого объекта");
+        output.print("Удалить объект? (y/n): ");
+        output.flush();
+        String confirmation = readLine();
+        if (confirmation == null || !confirmation.trim().equalsIgnoreCase("y")) {
+            output.println("Удаление отменено.");
+            return;
+        }
+        executeAndPrint(entityType.getSimpleName(), "delete-by-id", Long.toString(id));
+    }
+
+    private void bookTraining(boolean group) throws IOException {
+        long bookingId = nextId(Booking.class);
+        String clientId = Long.toString(promptId("ID клиента"));
+        String trainingId = Long.toString(promptId("ID тренировки"));
+        executeAndPrint("Booking", group ? "book-group" : "book",
+                Long.toString(bookingId), clientId, trainingId);
+    }
+
+    private void checkAvailability(boolean instructor) throws IOException {
+        String resourceId = Long.toString(promptId(instructor ? "ID инструктора" : "ID лошади"));
+        String start = promptDateTime("Начало интервала");
+        String end = promptDateTime("Конец интервала");
+        executeAndPrint("TrainingSession", instructor ? "instructor-available" : "horse-available",
+                resourceId, start, end);
+    }
+
+    private void searchTrainings() throws IOException {
+        output.println("Пустой ввод пропускает фильтр.");
+        String date = promptOptionalDate("Дата (yyyy-MM-dd)");
+        String instructorId = promptOptionalId("ID инструктора");
+        String horseId = promptOptionalId("ID лошади");
+        String clientId = promptOptionalId("ID клиента");
+        String instructorAvailability = promptAvailability("Доступность инструктора");
+        String horseAvailability = promptAvailability("Доступность лошади");
+        executeAndPrint("TrainingSession", "search", date, instructorId, horseId, clientId,
+                instructorAvailability, horseAvailability);
+    }
+
+    private void cancelBooking() throws IOException {
+        String id = Long.toString(promptId("ID записи"));
+        output.print("Причина отмены (необязательно): ");
+        output.flush();
+        String reason = readLine();
+        if (reason == null || reason.trim().isEmpty()) {
+            executeAndPrint("Booking", "cancel", id);
+        } else {
+            executeAndPrint("Booking", "cancel", id, reason.trim());
+        }
+    }
+
+    private void payTraining() throws IOException {
+        String paymentId = Long.toString(nextId(Payment.class));
+        String bookingId = Long.toString(promptId("ID записи"));
+        String priceId = Long.toString(promptId("ID позиции прайса"));
+        String method = promptEnum("Способ оплаты", PaymentMethod.values());
+        executeAndPrint("Payment", "pay-training", paymentId, bookingId, priceId, method);
+    }
+
+    private void buySubscription() throws IOException {
+        String paymentId = Long.toString(nextId(Payment.class));
+        String subscriptionId = Long.toString(nextId(Subscription.class));
+        String clientId = Long.toString(promptId("ID клиента"));
+        String priceId = Long.toString(promptId("ID позиции прайса"));
+        String start = promptDate("Дата начала");
+        String end = promptDate("Дата окончания");
+        String sessions = promptPositiveInteger("Количество занятий");
+        String method = promptEnum("Способ оплаты", PaymentMethod.values());
+        executeAndPrint("Subscription", "buy-subscription", paymentId, subscriptionId, clientId, priceId,
+                start, end, sessions, method);
+    }
+
+    private void rent(boolean equipment) throws IOException {
+        String rentalId = Long.toString(nextId(Rental.class));
+        String clientId = Long.toString(promptId("ID клиента"));
+        String resourceId = Long.toString(promptId(equipment ? "ID снаряжения" : "ID лошади"));
+        String start = promptDateTime("Начало аренды");
+        String end = promptDateTime("Окончание аренды");
+        executeAndPrint("Rental", equipment ? "rent-equipment" : "rent-horse",
+                rentalId, clientId, resourceId, start, end);
+    }
+
+    private void registerCompetition() throws IOException {
+        String registrationId = Long.toString(nextId(CompetitionRegistration.class));
+        String competitionId = Long.toString(promptId("ID соревнования"));
+        String clientId = Long.toString(promptId("ID клиента"));
+        String horseId = promptOptionalId("ID лошади (необязательно)");
+        String category = promptRequired("Категория");
+        executeAndPrint("CompetitionRegistration", "register-competition",
+                registrationId, competitionId, clientId, horseId, category);
+    }
+
+    private void showHistory(HistoryFilter filter) throws IOException {
+        String value = null;
+        if (filter == HistoryFilter.ENTITY) {
+            value = promptRequired("Имя сущности");
+        } else if (filter == HistoryFilter.OPERATION) {
+            value = promptRequired("Имя операции");
+        }
+        try (IHistoryRepository history = repositories.createHistoryRepository()) {
+            List<?> records;
+            switch (filter) {
+                case ENTITY:
+                    records = history.getByClassName(value);
+                    break;
+                case OPERATION:
+                    records = history.getByMethodName(value);
+                    break;
+                default:
+                    records = history.getAll();
+            }
+            printResult(records);
+        }
+    }
+
+    private void executeEntityAndPrint(
+            Class<? extends LongIdentifiable> entityType,
+            String operation,
+            LongIdentifiable entity) throws IOException {
+        printResult(executor.execute(new String[]{
+                provider.name().toLowerCase(Locale.ROOT), entityType.getSimpleName(), operation
+        }, entity));
+    }
+
+    private void executeAndPrint(String entity, String operation, String... arguments) throws IOException {
+        String[] command = new String[3 + arguments.length];
+        command[0] = provider.name().toLowerCase(Locale.ROOT);
+        command[1] = entity;
+        command[2] = operation;
+        System.arraycopy(arguments, 0, command, 3, arguments.length);
+        printResult(executor.execute(command));
+    }
+
+    private void printResult(Object result) throws IOException {
+        output.println(jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(result));
+    }
+
+    private long nextId(Class<? extends LongIdentifiable> entityType) {
+        return nextIdUnchecked(entityType);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private long nextIdUnchecked(Class<? extends LongIdentifiable> entityType) {
+        return entityForm.nextId((Class) entityType);
+    }
+
+    private LongIdentifiable readEntity(Class<? extends LongIdentifiable> entityType, long id) {
+        try (ICrudRepository<? extends LongIdentifiable> repository = createRepository(entityType)) {
+            return repository.readById(id).orElse(null);
+        }
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private ICrudRepository<? extends LongIdentifiable> createRepository(
+            Class<? extends LongIdentifiable> entityType) {
+        return repositories.create(provider, (Class) entityType);
+    }
+
+    private LongIdentifiable newEntityWithId(Class<? extends LongIdentifiable> entityType, long id) {
+        try {
+            LongIdentifiable entity = entityType.getDeclaredConstructor().newInstance();
+            entityType.getMethod("setId", Long.class).invoke(entity, id);
+            return entity;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException("Не удалось создать " + entityType.getSimpleName(), e);
+        }
+    }
+
+    private void createNestedEntity(LongIdentifiable entity) throws IOException {
+        @SuppressWarnings("unchecked")
+        Class<? extends LongIdentifiable> entityType = (Class<? extends LongIdentifiable>) entity.getClass();
+        executeEntityAndPrint(entityType, "create", entity);
+    }
+
+    private long promptId(String label) throws IOException {
+        return Long.parseLong(promptValidated(label, "положительное число", text -> {
+            long id = Long.parseLong(text);
+            if (id <= 0) {
+                throw new IllegalArgumentException("ID должен быть положительным");
+            }
+        }));
+    }
+
+    private String promptOptionalId(String label) throws IOException {
+        return promptOptionalValidated(label, "ID или Enter", text -> {
+            long id = Long.parseLong(text);
+            if (id <= 0) {
+                throw new IllegalArgumentException("ID должен быть положительным");
+            }
+        }, "-");
+    }
+
+    private String promptDate(String label) throws IOException {
+        return promptValidated(label, "yyyy-MM-dd", LocalDate::parse);
+    }
+
+    private String promptOptionalDate(String label) throws IOException {
+        return promptOptionalValidated(label, "yyyy-MM-dd или Enter", LocalDate::parse, "-");
+    }
+
+    private String promptDateTime(String label) throws IOException {
+        return promptValidated(label, "yyyy-MM-ddTHH:mm", LocalDateTime::parse);
+    }
+
+    private String promptPositiveInteger(String label) throws IOException {
+        return promptValidated(label, "положительное целое число", text -> {
+            if (Integer.parseInt(text) <= 0) {
+                throw new IllegalArgumentException("число должно быть положительным");
+            }
+        });
+    }
+
+    private String promptEnum(String label, Enum<?>[] values) throws IOException {
+        String options = java.util.stream.IntStream.range(0, values.length)
+                .mapToObj(index -> (index + 1) + ". " + values[index])
+                .collect(java.util.stream.Collectors.joining("; "));
+        output.println(options);
+        String selection = promptValidated(label, "номер варианта", text -> {
+            int selected = Integer.parseInt(text);
+            if (selected < 1 || selected > values.length) {
+                throw new IllegalArgumentException("выберите номер от 1 до " + values.length);
+            }
+        });
+        return values[Integer.parseInt(selection) - 1].name();
+    }
+
+    private String promptAvailability(String label) throws IOException {
+        return promptOptionalValidated(label + " (available/busy)", "available, busy или Enter", text -> {
+            if (!"available".equalsIgnoreCase(text) && !"busy".equalsIgnoreCase(text)) {
+                throw new IllegalArgumentException("введите available или busy");
+            }
+        }, "-");
+    }
+
+    private String promptRequired(String label) throws IOException {
+        return promptValidated(label, "непустое значение", text -> {
+            if (text.trim().isEmpty()) {
+                throw new IllegalArgumentException("значение не должно быть пустым");
+            }
+        });
+    }
+
+    private String promptValidated(String label, String hint, InputValidator validator) throws IOException {
+        return promptOptionalValidated(label, hint, validator, null);
+    }
+
+    private String promptOptionalValidated(
+            String label,
+            String hint,
+            InputValidator validator,
+            String emptyValue) throws IOException {
+        while (true) {
+            output.print(label + " (" + hint + "): ");
+            output.flush();
+            String value = readLine();
+            if (value == null) {
+                throw new IOException("Ввод завершён.");
+            }
+            value = value.trim();
+            if (value.isEmpty()) {
+                if (emptyValue != null) {
+                    return emptyValue;
+                }
+                output.println("Значение обязательно.");
+                continue;
+            }
+            try {
+                validator.validate(value);
+                return value;
+            } catch (RuntimeException e) {
+                output.println("Некорректное значение: " + messageOf(e) + ". Попробуйте ещё раз.");
+            }
+        }
+    }
+
+    private Class<? extends LongIdentifiable> entityTypeFor(String id) {
+        switch (id) {
+            case "manage-price-list":
+                return PriceItem.class;
+            case "manage-competitions":
+                return Competition.class;
+            case "manage-horses":
+                return Horse.class;
+            case "manage-feeding-plans":
+                return HorseFeedingPlan.class;
+            case "manage-health-records":
+                return HorseHealthRecord.class;
+            case "manage-equipment":
+                return Equipment.class;
+            case "manage-stalls":
+                return Stall.class;
+            case "manage-persons":
+                return Person.class;
+            case "manage-clients":
+                return Client.class;
+            case "manage-instructors":
+                return Instructor.class;
+            case "manage-insurance":
+                return InsurancePolicy.class;
+            case "manage-employees":
+                return Employee.class;
+            case "manage-employee-meals":
+                return EmployeeMeal.class;
+            case "manage-responsible-persons":
+                return ResponsiblePerson.class;
+            case "manage-training-sessions":
+                return TrainingSession.class;
+            case "manage-arenas":
+                return Arena.class;
+            case "manage-training-types":
+                return TrainingType.class;
+            case "manage-arena-schedules":
+                return ArenaSchedule.class;
+            case "manage-subscriptions":
+                return Subscription.class;
+            default:
+                return null;
+        }
+    }
+
+    private static RuntimeServices createRuntimeServices() {
+        try {
+            ConfigurationUtilBase configuration = CliConfigurationLoader.load();
+            CliRepositoryFactory repositories = new CompositeRepositoryFactory(
+                    configuration::getConfigurationEntry);
+            return new RuntimeServices(repositories, new CliCommandExecutor(repositories));
+        } catch (IOException e) {
+            throw new IllegalStateException("Не удалось загрузить конфигурацию приложения.", e);
+        }
+    }
+
+    @FunctionalInterface
+    private interface InputValidator {
+        void validate(String value);
+    }
+
+    private enum HistoryFilter {
+        ALL,
+        ENTITY,
+        OPERATION
+    }
+
+    private static final class RuntimeServices {
+        private final CliRepositoryFactory repositories;
+        private final CliCommandExecutor executor;
+
+        private RuntimeServices(CliRepositoryFactory repositories, CliCommandExecutor executor) {
+            this.repositories = repositories;
+            this.executor = executor;
+        }
     }
 
     private static List<MenuSection> createCatalog() {

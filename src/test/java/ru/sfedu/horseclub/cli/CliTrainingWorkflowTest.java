@@ -58,7 +58,7 @@ public class CliTrainingWorkflowTest {
         repositories.repository(Booking.class).create(booking(41L, 31L, 1L, BookingStatus.CONFIRMED));
 
         CliCommandExecutor executor = new CliCommandExecutor(repositories);
-        executor.execute(new String[]{
+        Object searchResult = executor.execute(new String[]{
                 "csv", "TrainingSession", "search", "2026-06-15", "11", "21", "31", "available", "available"
         });
         executor.execute(new String[]{
@@ -69,11 +69,14 @@ public class CliTrainingWorkflowTest {
                 "csv", "TrainingSession", "horse-available",
                 "99", "2026-06-15T10:30", "2026-06-15T11:00"
         });
-        executor.execute(new String[]{"csv", "Booking", "book-group", "51", "31", "2"});
+        Object bookingResult = executor.execute(new String[]{"csv", "Booking", "book-group", "51", "31", "2"});
         executor.execute(new String[]{"csv", "Booking", "reschedule", "51", "3"});
         executor.execute(new String[]{"csv", "Booking", "cancel", "51", "Changed plans"});
 
         Booking completed = repositories.repository(Booking.class).readById(51L).orElseThrow();
+        assertTrue(searchResult instanceof List<?>);
+        assertEquals(1, ((List<?>) searchResult).size());
+        assertTrue(bookingResult instanceof Booking);
         assertEquals(BookingStatus.CANCELLED, completed.getStatus());
         assertEquals("Changed plans", completed.getCancellationReason());
         assertEquals(Long.valueOf(3L), completed.getTraining().getId());
@@ -81,7 +84,8 @@ public class CliTrainingWorkflowTest {
         List<HistoryContent> history = repositories.history.getAll();
         assertEquals(6, history.size());
         assertTrue(history.stream().allMatch(item -> item.getStatus() == HistoryStatus.SUCCESS));
-        assertEquals(1, history.get(0).getObject().get("result"));
+        assertTrue(history.get(0).getObject().get("result") instanceof List<?>);
+        assertEquals(1, ((List<?>) history.get(0).getObject().get("result")).size());
         assertEquals(Boolean.FALSE, history.get(1).getObject().get("result"));
         assertEquals(Boolean.TRUE, history.get(2).getObject().get("result"));
         assertEquals("search", history.get(0).getMethodName());

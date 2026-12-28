@@ -1,5 +1,6 @@
 package ru.sfedu.horseclub.cli;
 
+import ru.sfedu.horseclub.model.LongIdentifiable;
 import ru.sfedu.horseclub.model.services.PaymentMethod;
 
 import java.nio.file.Path;
@@ -45,6 +46,25 @@ public class CliCommandParser {
                     Collections.emptyList());
         }
         return new CliCommand(provider, entity, operation, null, null, Collections.emptyList());
+    }
+
+    public CliCommand parseWithEntity(String[] arguments, LongIdentifiable entityValue) {
+        if (arguments == null) {
+            throw new CliUsageException("arguments must not be null");
+        }
+        if (arguments.length != 3) {
+            throw new CliUsageException("Expected: <provider> <entity> <create|update> with an input entity");
+        }
+        if (entityValue == null) {
+            throw new CliUsageException("Input entity must not be null");
+        }
+        CliProvider provider = CliProvider.parse(arguments[0]);
+        String entity = requireText(arguments[1], "entity");
+        CliOperation operation = CliOperation.parse(arguments[2]);
+        if (operation != CliOperation.CREATE && operation != CliOperation.UPDATE) {
+            throw new CliUsageException("An input entity is only supported for create or update");
+        }
+        return new CliCommand(provider, entity, operation, null, null, Collections.emptyList(), entityValue);
     }
 
     private CliCommand parseTrainingWorkflow(CliProvider provider, String entity,

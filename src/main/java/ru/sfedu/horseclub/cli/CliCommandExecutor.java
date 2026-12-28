@@ -74,11 +74,23 @@ public class CliCommandExecutor {
     }
 
 
-    public void execute(String[] arguments) throws IOException {
+    public Object execute(String[] arguments) throws IOException {
+        return execute(arguments, null, false);
+    }
+
+    public Object execute(String[] arguments, LongIdentifiable inputEntity) throws IOException {
+        Objects.requireNonNull(inputEntity, "input entity must not be null");
+        return execute(arguments, inputEntity, true);
+    }
+
+    private Object execute(String[] arguments, LongIdentifiable inputEntity, boolean hasInputEntity)
+            throws IOException {
         OperationContext context = new OperationContext(arguments);
         CliCommand command = null;
         try {
-            command = parser.parse(arguments);
+            command = hasInputEntity
+                    ? parser.parseWithEntity(arguments, inputEntity)
+                    : parser.parse(arguments);
             context.setCommand(command);
             EntityCommand handler = entities.get(normalize(command.getEntity()));
             if (handler == null) {
@@ -91,6 +103,7 @@ public class CliCommandExecutor {
             throw e;
         }
         recordHistory(context, HistoryStatus.SUCCESS, null);
+        return context.getResult();
     }
 
     private <T extends LongIdentifiable> void register(Class<T> entityType) {
@@ -111,33 +124,46 @@ public class CliCommandExecutor {
                     T created = readEntity(command, entityType);
                     context.setEntityState(created);
                     repository.create(created);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(created);
                     logResult(command, created);
                     return;
                 case READ_BY_ID:
-                    Optional<T> found = repository.readById(command.getId());
-                    context.setEntityState(found.orElse(null));
-                    context.setResult(found.isPresent());
-                    logResult(command, found.orElse(null));
+                    T found = repository.readById(command.getId())
+                            .orElseThrow(() -> new EntityNotFoundException(
+                                    entityType.getSimpleName() + " не найден: ID " + command.getId()));
+                    context.setEntityState(found);
+                    context.setResult(found);
+                    logResult(command, found);
                     return;
                 case READ_ALL:
                     java.util.List<T> all = repository.readAll();
                     context.setEntityState(all);
-                    context.setResult(all.size());
+                    context.setResult(all);
                     logResult(command, all);
                     return;
                 case UPDATE:
                     T updated = readEntity(command, entityType);
                     context.setEntityState(updated);
                     boolean wasUpdated = repository.update(updated);
-                    context.setResult(wasUpdated);
-                    logResult(command, wasUpdated);
+                    if (!wasUpdated) {
+                        throw new EntityNotFoundException(
+                                entityType.getSimpleName() + " не найден: ID " + updated.getId());
+                    }
+                    context.setResult(updated);
+                    logResult(command, updated);
                     return;
                 case DELETE_BY_ID:
-                    context.setEntityState(repository.readById(command.getId()).orElse(null));
+                    T deleted = repository.readById(command.getId())
+                            .orElseThrow(() -> new EntityNotFoundException(
+                                    entityType.getSimpleName() + " не найден: ID " + command.getId()));
+                    context.setEntityState(deleted);
                     boolean wasDeleted = repository.deleteById(command.getId());
-                    context.setResult(wasDeleted);
-                    logResult(command, wasDeleted);
+                    if (!wasDeleted) {
+                        throw new EntityNotFoundException(
+                                entityType.getSimpleName() + " не найден: ID " + command.getId());
+                    }
+                    context.setResult(deleted);
+                    logResult(command, deleted);
                     return;
                 default:
                     throw new IllegalArgumentException("Unsupported operation: " + command.getOperation());
@@ -164,7 +190,7 @@ public class CliCommandExecutor {
                     java.util.List<TrainingSession> result =
                             new TrainingSessionSearchService(sessions, bookings).search(criteria);
                     context.setEntityState(result);
-                    context.setResult(result.size());
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -201,7 +227,7 @@ public class CliCommandExecutor {
                             : service.book(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
                                     Long.valueOf(arguments.get(2)));
                     context.setEntityState(result);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -221,7 +247,7 @@ public class CliCommandExecutor {
                             .payTraining(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)),
                                     Long.valueOf(arguments.get(2)), paymentMethod(arguments.get(3)));
                     context.setEntityState(result);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -267,7 +293,7 @@ public class CliCommandExecutor {
                                     Long.valueOf(arguments.get(2)), LocalDateTime.parse(arguments.get(3)),
                                     LocalDateTime.parse(arguments.get(4)));
                     context.setEntityState(result);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -287,7 +313,7 @@ public class CliCommandExecutor {
                                     Long.valueOf(arguments.get(2)), parseOptionalId(arguments.get(3)),
                                     arguments.get(4));
                     context.setEntityState(result);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -302,7 +328,7 @@ public class CliCommandExecutor {
                     Booking result = new TrainingBookingService(bookings, sessions, clients)
                             .reschedule(Long.valueOf(arguments.get(0)), Long.valueOf(arguments.get(1)));
                     context.setEntityState(result);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -318,7 +344,7 @@ public class CliCommandExecutor {
                     Booking result = new TrainingBookingService(bookings, sessions, clients)
                             .cancel(Long.valueOf(arguments.get(0)), reason);
                     context.setEntityState(result);
-                    context.setResult(Boolean.TRUE);
+                    context.setResult(result);
                     logResult(command, result);
                 }
                 return;
@@ -343,9 +369,17 @@ public class CliCommandExecutor {
     }
 
     private <T extends LongIdentifiable> T readEntity(CliCommand command, Class<T> entityType) throws IOException {
-        T entity = jsonMapper.readValue(command.getJsonFile().toFile(), entityType);
+        T entity;
+        if (command.getInputEntity() != null) {
+            if (!entityType.isInstance(command.getInputEntity())) {
+                throw new IllegalArgumentException("Input entity must be " + entityType.getSimpleName());
+            }
+            entity = entityType.cast(command.getInputEntity());
+        } else {
+            entity = jsonMapper.readValue(command.getJsonFile().toFile(), entityType);
+        }
         if (entity.getId() == null) {
-            throw new IllegalArgumentException("JSON entity id must not be null");
+            throw new IllegalArgumentException("Entity id must not be null");
         }
         return entity;
     }
@@ -370,6 +404,9 @@ public class CliCommandExecutor {
                 snapshot.put("jsonFile", command.getJsonFile() == null
                         ? null : command.getJsonFile().toString());
                 snapshot.put("arguments", command.getArguments());
+                if (command.getInputEntity() != null) {
+                    snapshot.put("inputEntity", toHistoryValue(command.getInputEntity()));
+                }
             }
             if (context.getEntityState() != null) {
                 snapshot.put("entityState", toHistoryValue(context.getEntityState()));
@@ -529,6 +566,13 @@ public class CliCommandExecutor {
 
         private String getRawArguments() {
             return rawArguments;
+        }
+
+    }
+
+    private static final class EntityNotFoundException extends IllegalArgumentException {
+        private EntityNotFoundException(String message) {
+            super(message);
         }
     }
 }
