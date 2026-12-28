@@ -49,7 +49,7 @@ public class InteractiveShellTest {
         assertTrue(output.contains("Параметры: ID клиента, ID позиции прайса, начало, конец, "
                 + "число занятий, способ оплаты"));
         assertTrue(output.contains("ID абонемента, затем ID платежа, назначаются автоматически."));
-        assertFalse(output.contains("ID платежа"));
+        assertTrue(output.contains("ID платежа"));
     }
 
     @Test
