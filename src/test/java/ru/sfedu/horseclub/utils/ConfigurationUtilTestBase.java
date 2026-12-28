@@ -30,6 +30,10 @@ public abstract class ConfigurationUtilTestBase {
 
     protected abstract String getTestConfigPath();
 
+    protected boolean missingPathFallsBackToClasspath() {
+        return false;
+    }
+
     @Before
     public void setUp() {
         System.setProperty(getPathProperty(), getTestConfigPath());
@@ -56,10 +60,19 @@ public abstract class ConfigurationUtilTestBase {
         assertEquals(DEFAULT_DB_HOME, createUtil().getConfigurationEntry(Constants.DB_HOME));
     }
 
-    @Test(expected = IOException.class)
+    @Test
     public void testCreateUtilWrongPath() throws IOException {
         System.setProperty(getPathProperty(), "no/such/file");
-        createUtil();
+        if (missingPathFallsBackToClasspath()) {
+            assertEquals(DEFAULT_DB_HOME, createUtil().getConfigurationEntry(Constants.DB_HOME));
+        } else {
+            try {
+                createUtil();
+                throw new AssertionError("Expected IOException for missing configuration file");
+            } catch (IOException expected) {
+                // Expected for formats without classpath fallback.
+            }
+        }
     }
 
     @Test

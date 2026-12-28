@@ -19,4 +19,9 @@ public class ConfigurationUtilPropertiesTest extends ConfigurationUtilTestBase {
     protected String getTestConfigPath() {
         return "src/test/resources/test-environment.properties";
     }
+
+    @Override
+    protected boolean missingPathFallsBackToClasspath() {
+        return true;
+    }
 }
