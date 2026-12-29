@@ -15,6 +15,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Сервис варианта использования «Просматривать тренировки» и его фильтров.
+ */
 public class TrainingSessionSearchService {
     private static final Logger log = LogManager.getLogger(TrainingSessionSearchService.class);
 
@@ -22,6 +25,13 @@ public class TrainingSessionSearchService {
     private final ICrudRepository<Booking> bookings;
     private final TrainingResourceAvailabilityService availability;
 
+    /**
+     * Создаёт сервис поиска тренировок.
+     *
+     * @param sessions репозиторий тренировок
+     * @param bookings репозиторий записей
+     * @throws NullPointerException если репозиторий равен null
+     */
     public TrainingSessionSearchService(ICrudRepository<TrainingSession> sessions,
                                         ICrudRepository<Booking> bookings) {
         this.sessions = Objects.requireNonNull(sessions, "sessions repository must not be null");
@@ -29,10 +39,26 @@ public class TrainingSessionSearchService {
         this.availability = new TrainingResourceAvailabilityService(sessions);
     }
 
+    /**
+     * Просмотреть тренировки с фильтрами по дате, инструктору, лошади,
+     * клиенту, занятости инструктора и лошади. Заданные фильтры объединяются по «И».
+     *
+     * @param criteria параметры фильтрации; поле null не фильтрует
+     * @return список подходящих тренировок, возможно пустой
+     * @throws NullPointerException если criteria равен null
+     * @throws RepositoryException если данные не удалось прочитать
+     */
     public List<TrainingSession> search(TrainingSessionSearchCriteria criteria) {
-        Objects.requireNonNull(criteria, "criteria must not be null");
-
+        log.debug("search[0]: date={} instructor={} horse={} client={} instructorAvailable={} horseAvailable={}",
+                criteria == null ? null : criteria.getDate(),
+                criteria == null ? null : criteria.getInstructorId(),
+                criteria == null ? null : criteria.getHorseId(),
+                criteria == null ? null : criteria.getClientId(),
+                criteria == null ? null : criteria.getInstructorAvailable(),
+                criteria == null ? null : criteria.getHorseAvailable());
         try {
+            Objects.requireNonNull(criteria, "criteria must not be null");
+
             Set<Long> clientTrainingIds = criteria.getClientId() == null
                     ? Collections.emptySet()
                     : bookings.readAll().stream()
@@ -49,12 +75,20 @@ public class TrainingSessionSearchService {
                     .collect(Collectors.toList());
             log.info("search[0]: matched training sessions={}", result.size());
             return result;
-        } catch (RepositoryException e) {
-            log.error("search[1]: {}", e.getMessage());
+        } catch (RuntimeException e) {
+            log.error("search[0]: failed", e);
             throw e;
         }
     }
 
+    /**
+     * Проверяет тренировку по всем фильтрам.
+     *
+     * @param session тренировка
+     * @param criteria параметры фильтрации
+     * @param clientTrainingIds тренировки выбранного клиента
+     * @return true, если тренировка подходит
+     */
     private boolean matches(TrainingSession session,
                             TrainingSessionSearchCriteria criteria,
                             Set<Long> clientTrainingIds) {
@@ -82,6 +116,13 @@ public class TrainingSessionSearchService {
         return matchesAvailability(session, criteria);
     }
 
+    /**
+     * Проверяет фильтры занятости.
+     *
+     * @param session тренировка
+     * @param criteria параметры фильтрации
+     * @return true, если тренировка подходит
+     */
     private boolean matchesAvailability(TrainingSession session, TrainingSessionSearchCriteria criteria) {
         Boolean expectedInstructorAvailability = criteria.getInstructorAvailable();
         if (expectedInstructorAvailability != null) {
