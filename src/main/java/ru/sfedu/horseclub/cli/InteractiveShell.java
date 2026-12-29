@@ -31,6 +31,7 @@ import ru.sfedu.horseclub.model.services.PriceItem;
 import ru.sfedu.horseclub.model.services.Rental;
 import ru.sfedu.horseclub.model.tack.Equipment;
 import ru.sfedu.horseclub.utils.ConfigurationUtilBase;
+import ru.sfedu.horseclub.utils.ConsoleEncoding;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -38,7 +39,6 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Reader;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -86,8 +86,8 @@ public final class InteractiveShell {
     private final EntityForm entityForm;
 
     public InteractiveShell() {
-        this(new InputStreamReader(System.in, StandardCharsets.UTF_8),
-                new PrintWriter(new OutputStreamWriter(System.out, StandardCharsets.UTF_8), true),
+        this(new InputStreamReader(System.in, ConsoleEncoding.input()),
+                new PrintWriter(new OutputStreamWriter(System.out, ConsoleEncoding.output()), true),
                 createRuntimeServices());
     }
 
@@ -258,7 +258,7 @@ public final class InteractiveShell {
         output.println();
         output.println("Команды оболочки:");
         for (CommandDefinition command : BUILT_IN_COMMANDS) {
-            output.println(command.name + " — " + command.description);
+            output.println(command.name + " - " + command.description);
         }
         output.println("Разделы приложения:");
         for (MenuSection section : sections) {
@@ -266,7 +266,7 @@ public final class InteractiveShell {
             for (int i = 0; i < section.commands.size(); i++) {
                 CommandDefinition command = section.commands.get(i);
                 output.println("  " + section.number + "." + (i + 1)
-                        + " " + command.name + " — " + command.title);
+                        + " " + command.name + " - " + command.title);
             }
         }
     }
@@ -967,7 +967,7 @@ public final class InteractiveShell {
 
     private static CommandDefinition crudCommand(String id, String name, String title, String description) {
         return command(id, name, title, description,
-                "Операция CRUD; при создании/изменении — поля сущности, при чтении/удалении — ID",
+                "Операция CRUD; при создании/изменении - поля сущности, при чтении/удалении - ID",
                 name + " → создать");
     }
 

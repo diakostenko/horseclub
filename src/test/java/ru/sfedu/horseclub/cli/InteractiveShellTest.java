@@ -30,7 +30,7 @@ public class InteractiveShellTest {
 
         assertTrue(output.contains("=== Конный клуб ==="));
         assertTrue(output.contains("9. История изменений"));
-        assertTrue(output.contains("book — Индивидуальная запись"));
+        assertTrue(output.contains("book - Индивидуальная запись"));
         assertTrue(output.contains("До свидания!"));
     }
 
