@@ -1,5 +1,8 @@
 package ru.sfedu.horseclub;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ru.sfedu.horseclub.cli.CliCommandExecutor;
@@ -9,6 +12,7 @@ import ru.sfedu.horseclub.cli.CliUsageException;
 import ru.sfedu.horseclub.cli.DefaultCliRepositoryFactory;
 import ru.sfedu.horseclub.cli.InteractiveShell;
 import ru.sfedu.horseclub.utils.ConfigurationUtilBase;
+import ru.sfedu.horseclub.utils.ConsoleOutput;
 
 import java.io.IOException;
 import java.util.Objects;
@@ -73,9 +77,11 @@ public class HorseClubClient {
             return EXIT_SUCCESS;
         } catch (CliUsageException e) {
             log.error("Invalid command: {}", e.getMessage());
+            ConsoleOutput.writer().println("Неверная команда: " + e.getMessage());
             return EXIT_USAGE;
         } catch (Exception e) {
             log.error("Application failed", e);
+            ConsoleOutput.writer().println("Ошибка: " + e.getMessage());
             return EXIT_FAILURE;
         }
     }
@@ -96,7 +102,12 @@ public class HorseClubClient {
         ConfigurationUtilBase configuration = CliConfigurationLoader.load();
         CliRepositoryFactory repositories =
                 new DefaultCliRepositoryFactory(configuration::getConfigurationEntry);
-        new CliCommandExecutor(repositories).execute(arguments);
+        Object result = new CliCommandExecutor(repositories).execute(arguments);
+        ConsoleOutput.writer().println(new ObjectMapper()
+                .registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                .writerWithDefaultPrettyPrinter()
+                .writeValueAsString(result));
     }
 
     @FunctionalInterface

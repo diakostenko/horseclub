@@ -36,7 +36,6 @@ import ru.sfedu.horseclub.utils.ConsoleEncoding;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.Reader;
 import java.time.LocalDate;
@@ -87,7 +86,7 @@ public final class InteractiveShell {
 
     public InteractiveShell() {
         this(new InputStreamReader(System.in, ConsoleEncoding.input()),
-                new PrintWriter(new OutputStreamWriter(System.out, ConsoleEncoding.output()), true),
+                ru.sfedu.horseclub.utils.ConsoleOutput.writer(),
                 createRuntimeServices());
     }
 
